@@ -1,0 +1,20 @@
+# Figma 디자인 동기화 및 PR 워크플로우
+
+## Figma 프로젝트 정보
+- **Figma URL**: https://www.figma.com/design/dfkWb4TBeNjCdsbbKbxeXz/NewChiSan?node-id=0-1&t=usFPpnjoyRNZ9xAM-1
+- **File Key**: `dfkWb4TBeNjCdsbbKbxeXz`
+- **기본 Node ID**: `0:1`
+
+## 버전 관리 및 PR 흐름 (`figma` → `main`)
+1. **Figma 수정 및 버전 저장**: Figma(`NewChiSan`)에서 디자인 수정 후 `Ctrl + Alt + S`로 Version History 스냅샷을 저장합니다. (예: `v0.2 캘린더 UI 개선`)
+2. **코드 반영 (`figma` 브랜치)**: `figma` 브랜치에서 Antigravity Figma 플러그인으로 변경된 화면/토큰을 읽어 Flutter 코드(`lib/`)에 반영합니다.
+3. **커밋 및 푸시**: `figma` 브랜치에 변경 사항을 커밋하고 `origin/figma`로 푸시합니다.
+4. **PR 생성 및 머지**: `figma` → `main` 방향으로 GitHub PR을 생성해 diff를 리뷰한 뒤 머지합니다.
+   ```powershell
+   gh pr create --base main --head figma
+   ```
+
+## 동기화 이력
+| 날짜 | Figma 버전명 | 주요 변경 사항 | PR |
+| :--- | :--- | :--- | :--- |
+| 2026-12-07 | 초기 연동 | `figma` 브랜치 및 PR 워크플로우 구성 | - |
