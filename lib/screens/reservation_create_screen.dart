@@ -397,7 +397,9 @@ class _ReservationCreateScreenState
                                               notice: notice,
                                               imageAsset: _selectedAsset,
                                               maxParticipants: 10,
-                                              hostName: '최하늘',
+                                              hostName: ref
+                                                  .read(currentUserProvider)
+                                                  .name,
                                               hostRole:
                                                   ParticipantRole.membership,
                                             );

@@ -9,6 +9,7 @@ class MyPageScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
     final role = ref.watch(roleProvider);
     final reservations = ref.watch(reservationsProvider);
     final isWide = MediaQuery.sizeOf(context).width >= 900;
@@ -53,21 +54,23 @@ class MyPageScreen extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '최하늘',
-                            style: TextStyle(
+                            user.name,
+                            style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            'haneul@example.com',
-                            style: TextStyle(color: AppColors.onSurfaceVariant),
+                            user.email,
+                            style: const TextStyle(
+                              color: AppColors.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -103,7 +106,10 @@ class MyPageScreen extends ConsumerWidget {
                     ),
                     const SizedBox(width: 14),
                     OutlinedButton.icon(
-                      onPressed: () => context.go('/login'),
+                      onPressed: () {
+                        ref.read(currentUserProvider.notifier).logout();
+                        context.go('/login');
+                      },
                       icon: const Icon(Icons.logout, size: 16),
                       label: const Text('로그아웃'),
                     ),

@@ -14,12 +14,14 @@ class AuthRepository {
     final res = await _client.post<Map<String, dynamic>>(
       '/auth/login/',
       data: {'email': email, 'password': password},
+      skipAuth: true,
     );
     final data = res.data;
     if (data == null) return null;
-    if (data['access'] is String) {
-      _client.setAccessToken(data['access'] as String);
-    }
+    _client.setTokens(
+      accessToken: data['access']?.toString(),
+      refreshToken: data['refresh']?.toString(),
+    );
     if (data['user'] is Map<String, dynamic>) {
       return AppUser.fromJson(data['user'] as Map<String, dynamic>);
     }
@@ -35,14 +37,49 @@ class AuthRepository {
     final res = await _client.post<Map<String, dynamic>>(
       '/auth/signup/',
       data: {'nickname': name, 'email': email, 'password': password},
+      skipAuth: true,
     );
+    final data = res.data;
+    if (data == null) return null;
+    _client.setTokens(
+      accessToken: data['access']?.toString(),
+      refreshToken: data['refresh']?.toString(),
+    );
+    if (data['user'] is Map<String, dynamic>) {
+      return AppUser.fromJson(data['user'] as Map<String, dynamic>);
+    }
+    return AppUser.fromJson(data);
+  }
+
+  Future<AppUser?> fetchMe() async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.get<Map<String, dynamic>>('/auth/me/');
     final data = res.data;
     if (data == null) return null;
     return AppUser.fromJson(data);
   }
 
+  Future<bool> refresh() async {
+    if (!ApiConfig.enableRemoteApi) return false;
+    final refreshToken = _client.refreshToken;
+    if (refreshToken == null || refreshToken.isEmpty) return false;
+    final res = await _client.post<Map<String, dynamic>>(
+      '/auth/refresh/',
+      data: {'refresh': refreshToken},
+      skipAuth: true,
+    );
+    final data = res.data;
+    final newAccess = data?['access']?.toString();
+    if (newAccess == null || newAccess.isEmpty) return false;
+    _client.setTokens(
+      accessToken: newAccess,
+      refreshToken: data?['refresh']?.toString(),
+    );
+    return true;
+  }
+
   void logout() {
-    _client.setAccessToken(null);
+    _client.clearTokens();
   }
 }
 
@@ -51,16 +88,143 @@ class ReservationRepository {
 
   final ApiClient _client;
 
-  Future<List<Reservation>?> fetchMonthly(int year, int month) async {
+  Future<List<Reservation>?> fetchReservations({int? year, int? month}) async {
     if (!ApiConfig.enableRemoteApi) return null;
+    final query = <String, dynamic>{};
+    if (year != null) query['year'] = year;
+    if (month != null) query['month'] = month;
     final res = await _client.get<List<dynamic>>(
       '/reservations/',
-      queryParameters: {'year': year, 'month': month},
+      queryParameters: query.isEmpty ? null : query,
     );
     return res.data
         ?.whereType<Map<String, dynamic>>()
         .map(Reservation.fromJson)
         .toList();
+  }
+
+  Future<List<Reservation>?> fetchMonthly(int year, int month) {
+    return fetchReservations(year: year, month: month);
+  }
+
+  Future<Reservation?> fetchDetail(String id) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.get<Map<String, dynamic>>('/reservations/$id/');
+    final data = res.data;
+    if (data == null) return null;
+    return Reservation.fromJson(data);
+  }
+
+  Future<Reservation?> create({
+    required String title,
+    required String description,
+    required String notice,
+    required DateTime startAt,
+    required DateTime endAt,
+    int maxParticipants = 10,
+    String? imageAsset,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.post<Map<String, dynamic>>(
+      '/reservations/',
+      data: {
+        'title': title,
+        'description': description,
+        'notice': notice,
+        'start_at': startAt.toUtc().toIso8601String(),
+        'end_at': endAt.toUtc().toIso8601String(),
+        'max_participants': maxParticipants,
+        if (imageAsset != null) 'image_asset': imageAsset,
+      },
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return Reservation.fromJson(data);
+  }
+
+  Future<Reservation?> update(
+    String id, {
+    String? title,
+    String? description,
+    String? notice,
+    DateTime? startAt,
+    DateTime? endAt,
+    int? maxParticipants,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.patch<Map<String, dynamic>>(
+      '/reservations/$id/',
+      data: {
+        if (title != null) 'title': title,
+        if (description != null) 'description': description,
+        if (notice != null) 'notice': notice,
+        if (startAt != null) 'start_at': startAt.toUtc().toIso8601String(),
+        if (endAt != null) 'end_at': endAt.toUtc().toIso8601String(),
+        if (maxParticipants != null) 'max_participants': maxParticipants,
+      },
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return Reservation.fromJson(data);
+  }
+
+  Future<void> delete(String id) async {
+    if (!ApiConfig.enableRemoteApi) return;
+    await _client.delete<void>('/reservations/$id/');
+  }
+
+  Future<Reservation?> join(String id) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.post<Map<String, dynamic>>(
+      '/reservations/$id/join/',
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return Reservation.fromJson(data);
+  }
+
+  Future<Reservation?> leave(String id) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.delete<Map<String, dynamic>>(
+      '/reservations/$id/leave/',
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return Reservation.fromJson(data);
+  }
+
+  Future<String?> createInvite(String reservationId) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.post<Map<String, dynamic>>(
+      '/reservations/$reservationId/invites/',
+    );
+    return res.data?['token']?.toString();
+  }
+
+  Future<InviteDetails?> fetchInviteByToken(String token) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.get<Map<String, dynamic>>(
+      '/invites/$token/',
+      skipAuth: true,
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return InviteDetails.fromJson(data);
+  }
+
+  Future<Reservation?> joinAsGuest({
+    required String token,
+    required String nickname,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.post<Map<String, dynamic>>(
+      '/invites/$token/join/',
+      data: {'nickname': nickname},
+      skipAuth: true,
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return Reservation.fromJson(data);
   }
 }
 
@@ -77,6 +241,50 @@ class GoodsRepository {
         .map(GoodsItem.fromJson)
         .toList();
   }
+
+  Future<GoodsItem?> create({
+    required String name,
+    required String meetingTag,
+    required String giver,
+    required String givenDate,
+    required String receiver,
+    required String description,
+    List<String>? photoAssets,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.post<Map<String, dynamic>>(
+      '/goods/',
+      data: {
+        'name': name,
+        'meeting_tag': meetingTag,
+        'giver': giver,
+        'given_date': givenDate,
+        'receiver': receiver,
+        'description': description,
+        if (photoAssets != null) 'photo_assets': photoAssets,
+      },
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return GoodsItem.fromJson(data);
+  }
+
+  Future<GoodsItem?> verifyReceipt(
+    String id, {
+    String? verificationPhotoAsset,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.patch<Map<String, dynamic>>(
+      '/goods/$id/verify/',
+      data: {
+        if (verificationPhotoAsset != null)
+          'verification_photo_asset': verificationPhotoAsset,
+      },
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return GoodsItem.fromJson(data);
+  }
 }
 
 class TempUseRepository {
@@ -92,6 +300,39 @@ class TempUseRepository {
         .map(TempUseItem.fromJson)
         .toList();
   }
+
+  Future<TempUseItem?> create({
+    required String ownerName,
+    required String itemName,
+    required String place,
+    required String dateRange,
+    required String description,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.post<Map<String, dynamic>>(
+      '/temp-uses/',
+      data: {
+        'owner_name': ownerName,
+        'item_name': itemName,
+        'place': place,
+        'date_range': dateRange,
+        'description': description,
+      },
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return TempUseItem.fromJson(data);
+  }
+
+  Future<TempUseItem?> complete(String id) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.patch<Map<String, dynamic>>(
+      '/temp-uses/$id/complete/',
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return TempUseItem.fromJson(data);
+  }
 }
 
 class AdminRepository {
@@ -99,12 +340,33 @@ class AdminRepository {
 
   final ApiClient _client;
 
-  Future<List<MemberRecord>?> fetchMembers() async {
+  Future<List<MemberRecord>?> fetchMembers({String? search}) async {
     if (!ApiConfig.enableRemoteApi) return null;
-    final res = await _client.get<List<dynamic>>('/admin/users/');
+    final res = await _client.get<List<dynamic>>(
+      '/admin/users/',
+      queryParameters: (search != null && search.isNotEmpty)
+          ? {'search': search}
+          : null,
+    );
     return res.data
         ?.whereType<Map<String, dynamic>>()
         .map(MemberRecord.fromJson)
         .toList();
+  }
+
+  Future<MemberRecord?> updateMemberRole(String id, UserRole role) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final roleStr = switch (role) {
+      UserRole.admin => 'ADMIN',
+      UserRole.membership => 'MEMBERSHIP',
+      UserRole.general => 'GENERAL',
+    };
+    final res = await _client.patch<Map<String, dynamic>>(
+      '/admin/users/$id/role/',
+      data: {'role': roleStr},
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return MemberRecord.fromJson(data);
   }
 }

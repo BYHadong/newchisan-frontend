@@ -1,4 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../models/models.dart';
 import '../screens/admin_screen.dart';
 import '../screens/auth_screens.dart';
 import '../screens/goods_ledger_screen.dart';
@@ -8,10 +10,31 @@ import '../screens/reservation_create_screen.dart';
 import '../screens/reservation_detail_screen.dart';
 import '../screens/schedule_screen.dart';
 import '../screens/temp_use_screen.dart';
+import '../state/app_state.dart';
 import '../widgets/app_shell.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/',
+  redirect: (context, state) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final user = container.read(currentUserProvider);
+    final role = container.read(roleProvider);
+    final path = state.uri.path;
+
+    final isPublic = path == '/login' ||
+        path == '/signup' ||
+        path.startsWith('/invite/');
+
+    if (!user.isLoggedIn) {
+      return isPublic ? null : '/login';
+    }
+
+    if (path == '/admin' && role != UserRole.admin) {
+      return '/';
+    }
+
+    return null;
+  },
   routes: [
     ShellRoute(
       builder: (context, state, child) {

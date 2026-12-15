@@ -17,7 +17,8 @@ class ReservationDetailPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(roleProvider);
-    const currentMemberName = '최하늘';
+    final currentUser = ref.watch(currentUserProvider);
+    final currentMemberName = currentUser.name;
     final currentParticipantRole = role == UserRole.general
         ? ParticipantRole.general
         : ParticipantRole.membership;

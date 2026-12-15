@@ -1,5 +1,29 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/api_client.dart';
 import '../models/models.dart';
+import '../repositories/app_repositories.dart';
+
+final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
+
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => AuthRepository(ref.watch(apiClientProvider)),
+);
+
+final reservationRepositoryProvider = Provider<ReservationRepository>(
+  (ref) => ReservationRepository(ref.watch(apiClientProvider)),
+);
+
+final goodsRepositoryProvider = Provider<GoodsRepository>(
+  (ref) => GoodsRepository(ref.watch(apiClientProvider)),
+);
+
+final tempUseRepositoryProvider = Provider<TempUseRepository>(
+  (ref) => TempUseRepository(ref.watch(apiClientProvider)),
+);
+
+final adminRepositoryProvider = Provider<AdminRepository>(
+  (ref) => AdminRepository(ref.watch(apiClientProvider)),
+);
 
 class CurrentUserNotifier extends Notifier<AppUser> {
   @override
@@ -43,8 +67,55 @@ class CurrentUserNotifier extends Notifier<AppUser> {
   }
 
   void logout() {
+    ref.read(authRepositoryProvider).logout();
     state = const AppUser.guest();
     ref.read(roleProvider.notifier).setRole(UserRole.general);
+  }
+
+  Future<void> loginAsync({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final user = await ref.read(authRepositoryProvider).login(
+            email: email,
+            password: password,
+          );
+      if (user != null) {
+        state = user;
+        ref.read(roleProvider.notifier).setRole(user.role);
+        return;
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode != null && e.statusCode! >= 400 && e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+    login(email: email);
+  }
+
+  Future<void> signupAsync({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final user = await ref.read(authRepositoryProvider).signup(
+            name: name,
+            email: email,
+            password: password,
+          );
+      if (user != null) {
+        state = user;
+        ref.read(roleProvider.notifier).setRole(user.role);
+        return;
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode != null && e.statusCode! >= 400 && e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+    signup(name: name, email: email);
   }
 }
 
@@ -380,6 +451,149 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
   void deleteReservation(String reservationId) {
     state = state.where((r) => r.id != reservationId).toList();
   }
+
+  Future<void> refreshFromApi({int? year, int? month}) async {
+    try {
+      final items = await ref
+          .read(reservationRepositoryProvider)
+          .fetchReservations(year: year, month: month);
+      if (items != null && items.isNotEmpty) {
+        state = items;
+      }
+    } catch (_) {}
+  }
+
+  Future<String> createReservationAsync({
+    required DateTime startDate,
+    required DateTime endDate,
+    required String title,
+    required String description,
+    required String notice,
+    required String hostName,
+    int maxParticipants = 10,
+    String imageAsset = 'assets/images/event_book.png',
+  }) async {
+    try {
+      final created = await ref.read(reservationRepositoryProvider).create(
+            title: title,
+            description: description,
+            notice: notice,
+            startAt: startDate,
+            endAt: endDate,
+            maxParticipants: maxParticipants,
+            imageAsset: imageAsset,
+          );
+      if (created != null) {
+        state = [created, ...state];
+        return created.id;
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode == 400 && e.message.isNotEmpty) {
+        rethrow;
+      }
+    } catch (_) {}
+    return createReservation(
+      dateLabel:
+          '${startDate.month}월 ${startDate.day}일 · ${startDate.hour.toString().padLeft(2, '0')}:${startDate.minute.toString().padLeft(2, '0')}',
+      fullDateTimeLabel:
+          '${startDate.year}년 ${startDate.month}월 ${startDate.day}일 · ${startDate.hour.toString().padLeft(2, '0')}:${startDate.minute.toString().padLeft(2, '0')}–${endDate.hour.toString().padLeft(2, '0')}:${endDate.minute.toString().padLeft(2, '0')}',
+      startDate: startDate,
+      title: title,
+      description: description,
+      notice: notice,
+      hostName: hostName,
+      hostRole: ParticipantRole.membership,
+      maxParticipants: maxParticipants,
+      imageAsset: imageAsset,
+    );
+  }
+
+  Future<void> deleteReservationAsync(String reservationId) async {
+    try {
+      await ref.read(reservationRepositoryProvider).delete(reservationId);
+    } catch (_) {}
+    deleteReservation(reservationId);
+  }
+
+  Future<void> toggleJoinAsync({
+    required String reservationId,
+    required String userName,
+    required UserRole userRole,
+  }) async {
+    final target = state.where((r) => r.id == reservationId).firstOrNull;
+    final isJoined =
+        target?.participants.any((p) => p.name == userName) ?? false;
+    try {
+      final updated = isJoined
+          ? await ref.read(reservationRepositoryProvider).leave(reservationId)
+          : await ref.read(reservationRepositoryProvider).join(reservationId);
+      if (updated != null) {
+        state = [
+          for (final r in state)
+            if (r.id == reservationId) updated else r,
+        ];
+        return;
+      }
+    } catch (_) {}
+    toggleJoin(
+      reservationId,
+      userName,
+      userRole == UserRole.general
+          ? ParticipantRole.general
+          : ParticipantRole.membership,
+    );
+  }
+
+  Future<String> createInviteAsync(String reservationId) async {
+    try {
+      final token = await ref
+          .read(reservationRepositoryProvider)
+          .createInvite(reservationId);
+      if (token != null && token.isNotEmpty) {
+        return token;
+      }
+    } catch (_) {}
+    final target = state.where((r) => r.id == reservationId).firstOrNull;
+    return target?.inviteToken ?? 'invite-$reservationId';
+  }
+
+  Future<void> joinAsGuestAsync({
+    required String token,
+    required String nickname,
+  }) async {
+    try {
+      final updated = await ref
+          .read(reservationRepositoryProvider)
+          .joinAsGuest(token: token, nickname: nickname);
+      if (updated != null) {
+        state = [
+          for (final r in state)
+            if (r.id == updated.id) updated else r,
+        ];
+        return;
+      }
+    } catch (_) {}
+    final target = state.where((r) => r.inviteToken == token).firstOrNull;
+    if (target != null) {
+      state = [
+        for (final r in state)
+          if (r.id == target.id)
+            r.copyWith(
+              participants: [
+                ...r.participants,
+                Participant(
+                  id: 'g-${DateTime.now().millisecondsSinceEpoch}',
+                  name: nickname,
+                  role: ParticipantRole.guest,
+                  invitedBy: target.hostName,
+                ),
+              ],
+            )
+          else
+            r,
+      ];
+    }
+  }
 }
 
 final reservationsProvider =
@@ -563,6 +777,38 @@ class MembersNotifier extends Notifier<List<MemberRecord>> {
         else
           m,
     ];
+  }
+
+  Future<void> refreshFromApi({String? search}) async {
+    try {
+      final items =
+          await ref.read(adminRepositoryProvider).fetchMembers(search: search);
+      if (items != null && items.isNotEmpty) {
+        state = items;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> toggleMembershipAsync(String id) async {
+    final target = state.where((m) => m.id == id).firstOrNull;
+    if (target != null && target.role != UserRole.admin) {
+      final nextRole = target.role == UserRole.membership
+          ? UserRole.general
+          : UserRole.membership;
+      try {
+        final updated = await ref
+            .read(adminRepositoryProvider)
+            .updateMemberRole(id, nextRole);
+        if (updated != null) {
+          state = [
+            for (final m in state)
+              if (m.id == id) updated else m,
+          ];
+          return;
+        }
+      } catch (_) {}
+    }
+    toggleMembership(id);
   }
 
   void addMember({

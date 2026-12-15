@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:newchisan_frontend/main.dart';
+import 'package:newchisan_frontend/models/models.dart';
 import 'package:newchisan_frontend/router/app_router.dart';
+import 'package:newchisan_frontend/state/app_state.dart';
 
 void main() {
   testWidgets('Home schedule renders 5 nav items, joins, and toggles calendar',
@@ -92,5 +94,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('참가가 완료됐어요!'), findsOneWidget);
     expect(find.text('달빛책방 님, 모임에서 만나요.'), findsOneWidget);
+  });
+
+  testWidgets('Auth guard redirects logged-out user to /login but allows /invite/:token',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    final element = tester.element(find.byType(NewchisanApp));
+    final container = ProviderScope.containerOf(element);
+    container.read(currentUserProvider.notifier).logout();
+
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+    expect(find.text('이메일과 비밀번호를 입력해 주세요.'), findsOneWidget);
+
+    appRouter.go('/invite/autumn-book-1114');
+    await tester.pumpAndSettle();
+    expect(find.text('모임에 초대받았어요'), findsOneWidget);
+  });
+
+  testWidgets('MyPageScreen displays currentUserProvider and logs out to /login',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/me');
+    await tester.pumpAndSettle();
+    expect(find.text('최하늘'), findsWidgets);
+    expect(find.text('haneul@example.com'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '로그아웃'));
+    await tester.pumpAndSettle();
+    expect(find.text('이메일과 비밀번호를 입력해 주세요.'), findsOneWidget);
+  });
+
+  testWidgets('Role-based UI toggles between GENERAL, MEMBERSHIP, and ADMIN',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    final element = tester.element(find.byType(NewchisanApp));
+    final container = ProviderScope.containerOf(element);
+
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+    expect(find.text('새 예약'), findsOneWidget);
+
+    container.read(roleProvider.notifier).setRole(UserRole.general);
+    await tester.pumpAndSettle();
+    expect(find.text('새 예약'), findsNothing);
+
+    container.read(roleProvider.notifier).setRole(UserRole.admin);
+    await tester.pumpAndSettle();
+    expect(find.text('새 예약'), findsOneWidget);
   });
 }

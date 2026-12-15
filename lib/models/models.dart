@@ -19,6 +19,7 @@ enum ParticipantRole {
 class Participant {
   const Participant({
     required this.id,
+    this.userId,
     required this.name,
     this.role = ParticipantRole.general,
     this.isHost = false,
@@ -26,6 +27,7 @@ class Participant {
   });
 
   final String id;
+  final String? userId;
   final String name;
   final ParticipantRole role;
   final bool isHost;
@@ -42,6 +44,7 @@ class Participant {
             : ParticipantRole.general);
     return Participant(
       id: (json['id'] ?? '').toString(),
+      userId: json['user_id']?.toString(),
       name: (json['guest_nickname'] ?? json['user_nickname'] ?? json['name'] ?? '')
           .toString(),
       role: role,
@@ -57,10 +60,12 @@ class Reservation {
     required this.dateLabel,
     required this.fullDateTimeLabel,
     required this.startDate,
+    this.endDate,
     required this.title,
     required this.description,
     required this.notice,
     required this.hostName,
+    this.hostId,
     this.maxParticipants = 12,
     this.status = '모집 중',
     required this.imageAsset,
@@ -72,10 +77,12 @@ class Reservation {
   final String dateLabel;
   final String fullDateTimeLabel;
   final DateTime startDate;
+  final DateTime? endDate;
   final String title;
   final String description;
   final String notice;
   final String hostName;
+  final String? hostId;
   final int maxParticipants;
   final String status;
   final String imageAsset;
@@ -87,10 +94,12 @@ class Reservation {
     String? dateLabel,
     String? fullDateTimeLabel,
     DateTime? startDate,
+    DateTime? endDate,
     String? title,
     String? description,
     String? notice,
     String? hostName,
+    String? hostId,
     int? maxParticipants,
     String? status,
     String? imageAsset,
@@ -102,10 +111,12 @@ class Reservation {
       dateLabel: dateLabel ?? this.dateLabel,
       fullDateTimeLabel: fullDateTimeLabel ?? this.fullDateTimeLabel,
       startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
       title: title ?? this.title,
       description: description ?? this.description,
       notice: notice ?? this.notice,
       hostName: hostName ?? this.hostName,
+      hostId: hostId ?? this.hostId,
       maxParticipants: maxParticipants ?? this.maxParticipants,
       status: status ?? this.status,
       imageAsset: imageAsset ?? this.imageAsset,
@@ -117,15 +128,18 @@ class Reservation {
   factory Reservation.fromJson(Map<String, dynamic> json) {
     final start = DateTime.tryParse(json['start_at']?.toString() ?? '') ??
         DateTime(2026, 11, 14, 14, 0);
+    final end = DateTime.tryParse(json['end_at']?.toString() ?? '');
     return Reservation(
       id: (json['id'] ?? '').toString(),
       dateLabel: (json['date_label'] ?? '').toString(),
       fullDateTimeLabel: (json['full_date_time_label'] ?? '').toString(),
       startDate: start,
+      endDate: end,
       title: (json['title'] ?? '').toString(),
       description: (json['description'] ?? '').toString(),
       notice: (json['notice'] ?? '').toString(),
       hostName: (json['host_name'] ?? '').toString(),
+      hostId: json['host_id']?.toString(),
       maxParticipants: (json['max_participants'] as num?)?.toInt() ?? 10,
       status: (json['status'] ?? '모집 중').toString(),
       imageAsset:
@@ -135,6 +149,29 @@ class Reservation {
           .map(Participant.fromJson)
           .toList(),
       inviteToken: (json['invite_token'] ?? '').toString(),
+    );
+  }
+}
+
+class InviteDetails {
+  const InviteDetails({
+    required this.token,
+    required this.inviterName,
+    required this.reservation,
+  });
+
+  final String token;
+  final String inviterName;
+  final Reservation reservation;
+
+  factory InviteDetails.fromJson(Map<String, dynamic> json) {
+    final reservationJson = json['reservation'] is Map<String, dynamic>
+        ? json['reservation'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    return InviteDetails(
+      token: (json['token'] ?? '').toString(),
+      inviterName: (json['inviter_name'] ?? '').toString(),
+      reservation: Reservation.fromJson(reservationJson),
     );
   }
 }

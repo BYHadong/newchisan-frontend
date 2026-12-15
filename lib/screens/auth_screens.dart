@@ -1,9 +1,61 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/api_client.dart';
+import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 
-class LoginScreen extends StatelessWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
+
+  @override
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('올바른 이메일을 입력해 주세요.')),
+      );
+      return;
+    }
+    if (password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('비밀번호를 입력해 주세요.')),
+      );
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      await ref.read(currentUserProvider.notifier).loginAsync(
+            email: email,
+            password: password,
+          );
+      if (mounted) context.go('/');
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,24 +141,36 @@ class LoginScreen extends StatelessWidget {
                                         color: AppColors.onSurfaceVariant),
                                   ),
                                   const SizedBox(height: 20),
-                                  const TextField(
-                                    decoration: InputDecoration(
+                                  TextField(
+                                    controller: _emailController,
+                                    keyboardType: TextInputType.emailAddress,
+                                    decoration: const InputDecoration(
                                       labelText: '이메일',
                                       hintText: 'name@example.com',
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  const TextField(
+                                  TextField(
+                                    controller: _passwordController,
                                     obscureText: true,
-                                    decoration: InputDecoration(
+                                    onSubmitted: (_) => _submit(),
+                                    decoration: const InputDecoration(
                                       labelText: '비밀번호',
                                       hintText: '비밀번호를 입력해 주세요.',
                                     ),
                                   ),
                                   const SizedBox(height: 20),
                                   FilledButton(
-                                    onPressed: () => context.go('/'),
-                                    child: const Text('로그인'),
+                                    onPressed: _isLoading ? null : _submit,
+                                    child: _isLoading
+                                        ? const SizedBox(
+                                            height: 18,
+                                            width: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Text('로그인'),
                                   ),
                                   const SizedBox(height: 10),
                                   TextButton(
@@ -131,8 +195,78 @@ class LoginScreen extends StatelessWidget {
   }
 }
 
-class SignupScreen extends StatelessWidget {
+class SignupScreen extends ConsumerStatefulWidget {
   const SignupScreen({super.key});
+
+  @override
+  ConsumerState<SignupScreen> createState() => _SignupScreenState();
+}
+
+class _SignupScreenState extends ConsumerState<SignupScreen> {
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final confirm = _confirmController.text;
+
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('닉네임을 입력해 주세요.')),
+      );
+      return;
+    }
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('올바른 이메일을 입력해 주세요.')),
+      );
+      return;
+    }
+    if (password.length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('비밀번호는 8자 이상이어야 합니다.')),
+      );
+      return;
+    }
+    if (password != confirm) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('비밀번호가 일치하지 않습니다.')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      await ref.read(currentUserProvider.notifier).signupAsync(
+            name: name,
+            email: email,
+            password: password,
+          );
+      if (mounted) context.go('/');
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -220,38 +354,52 @@ class SignupScreen extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(height: 18),
-                                  const TextField(
-                                    decoration: InputDecoration(
+                                  TextField(
+                                    controller: _nameController,
+                                    decoration: const InputDecoration(
                                       labelText: '닉네임',
                                       hintText: '예: 하늘',
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  const TextField(
-                                    decoration: InputDecoration(
+                                  TextField(
+                                    controller: _emailController,
+                                    keyboardType: TextInputType.emailAddress,
+                                    decoration: const InputDecoration(
                                       labelText: '이메일',
                                       hintText: 'name@example.com',
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  const TextField(
+                                  TextField(
+                                    controller: _passwordController,
                                     obscureText: true,
-                                    decoration: InputDecoration(
+                                    decoration: const InputDecoration(
                                       labelText: '비밀번호',
                                       hintText: '8자 이상으로 만들어 주세요.',
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  const TextField(
+                                  TextField(
+                                    controller: _confirmController,
                                     obscureText: true,
-                                    decoration: InputDecoration(
+                                    onSubmitted: (_) => _submit(),
+                                    decoration: const InputDecoration(
                                       labelText: '비밀번호 확인',
                                     ),
                                   ),
                                   const SizedBox(height: 18),
                                   FilledButton(
-                                    onPressed: () => context.go('/'),
-                                    child: const Text('회원가입'),
+                                    onPressed: _isLoading ? null : _submit,
+                                    child: _isLoading
+                                        ? const SizedBox(
+                                            height: 18,
+                                            width: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Text('회원가입'),
                                   ),
                                   const SizedBox(height: 10),
                                   TextButton(
