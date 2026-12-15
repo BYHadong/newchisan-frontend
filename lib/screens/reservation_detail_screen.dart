@@ -30,7 +30,7 @@ class ReservationDetailScreen extends ConsumerWidget {
             onPressed: () => context.go('/'),
             icon: const Icon(Icons.arrow_back, size: 18),
             label: const Text('일정 목록으로'),
-            style: TextButton.styleFrom(foregroundColor: AppColors.textPrimary),
+            style: TextButton.styleFrom(foregroundColor: AppColors.onSurface),
           ),
           const SizedBox(height: 8),
           Expanded(child: ReservationDetailPanel(reservation: reservation)),

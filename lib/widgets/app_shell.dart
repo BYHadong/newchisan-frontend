@@ -17,9 +17,10 @@ class AppShell extends ConsumerWidget {
 
   int _selectedIndex(UserRole role) {
     if (location.startsWith('/goods')) return 1;
-    if (location.startsWith('/me')) return 2;
+    if (location.startsWith('/temp-use')) return 2;
+    if (location.startsWith('/me')) return 3;
     if (location.startsWith('/reservations/new') && role != UserRole.general) {
-      return 3;
+      return 4;
     }
     return 0;
   }
@@ -31,8 +32,10 @@ class AppShell extends ConsumerWidget {
       case 1:
         context.go('/goods');
       case 2:
-        context.go('/me');
+        context.go('/temp-use');
       case 3:
+        context.go('/me');
+      case 4:
         if (role != UserRole.general) {
           context.go('/reservations/new');
         }
@@ -47,7 +50,7 @@ class AppShell extends ConsumerWidget {
     final selectedIndex = _selectedIndex(role);
 
     return Scaffold(
-      backgroundColor: AppColors.bgBase,
+      backgroundColor: AppColors.surface,
       body: Column(
         children: [
           _ServiceHeader(isCompact: !isDesktopOrTablet, role: role),
@@ -73,7 +76,7 @@ class AppShell extends ConsumerWidget {
           ? null
           : NavigationBar(
               selectedIndex: selectedIndex,
-              backgroundColor: AppColors.surfaceRail,
+              backgroundColor: AppColors.surfaceContainer,
               indicatorColor: AppColors.secondaryContainer,
               onDestinationSelected: (i) => _onNavigate(context, i, role),
               destinations: [
@@ -83,9 +86,14 @@ class AppShell extends ConsumerWidget {
                   label: '일정',
                 ),
                 const NavigationDestination(
-                  icon: Icon(Icons.menu_book_outlined),
-                  selectedIcon: Icon(Icons.menu_book),
+                  icon: Icon(Icons.assignment_outlined),
+                  selectedIcon: Icon(Icons.assignment),
                   label: '굿즈대장',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.schedule_outlined),
+                  selectedIcon: Icon(Icons.schedule),
+                  label: '임시 사용',
                 ),
                 const NavigationDestination(
                   icon: Icon(Icons.account_circle_outlined),
@@ -114,7 +122,7 @@ class _ServiceHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       height: isCompact ? 56 : 71,
-      color: AppColors.bgBase,
+      color: AppColors.surface,
       padding: EdgeInsets.symmetric(horizontal: isCompact ? 16 : 52),
       child: Row(
         children: [
@@ -136,7 +144,7 @@ class _ServiceHeader extends ConsumerWidget {
                   child: Text(
                     '✦',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.onPrimary,
                       fontWeight: FontWeight.w700,
                       fontSize: isCompact ? 19 : 22,
                       height: 1.3,
@@ -147,7 +155,7 @@ class _ServiceHeader extends ConsumerWidget {
                 Text(
                   '뉴치산',
                   style: TextStyle(
-                    color: AppColors.textPrimary,
+                    color: AppColors.onSurface,
                     fontWeight: FontWeight.w700,
                     fontSize: isCompact ? 20 : 23,
                   ),
@@ -255,8 +263,8 @@ class _LeftNavigationRail extends StatelessWidget {
     return Container(
       width: 80,
       decoration: const BoxDecoration(
-        color: AppColors.surfaceRail,
-        border: Border(right: BorderSide(color: AppColors.border)),
+        color: AppColors.surfaceContainer,
+        border: Border(right: BorderSide(color: AppColors.outlineVariant)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 18),
       child: Column(
@@ -267,27 +275,34 @@ class _LeftNavigationRail extends StatelessWidget {
             selected: selectedIndex == 0,
             onTap: () => onSelect(0),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           _RailItem(
-            icon: Icons.menu_book_outlined,
+            icon: Icons.assignment_outlined,
             label: '굿즈대장',
             selected: selectedIndex == 1,
             onTap: () => onSelect(1),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           _RailItem(
-            icon: Icons.account_circle_outlined,
-            label: '마이페이지',
+            icon: Icons.schedule_outlined,
+            label: '임시 사용',
             selected: selectedIndex == 2,
             onTap: () => onSelect(2),
           ),
+          const SizedBox(height: 5),
+          _RailItem(
+            icon: Icons.account_circle_outlined,
+            label: '마이페이지',
+            selected: selectedIndex == 3,
+            onTap: () => onSelect(3),
+          ),
           if (role != UserRole.general) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 5),
             _RailItem(
               icon: Icons.add,
               label: '새 예약',
-              selected: selectedIndex == 3,
-              onTap: () => onSelect(3),
+              selected: selectedIndex == 4,
+              onTap: () => onSelect(4),
             ),
           ],
           const Spacer(),
@@ -341,7 +356,7 @@ class _RailItem extends StatelessWidget {
                 size: 22,
                 color: selected
                     ? AppColors.onSecondaryContainer
-                    : AppColors.textSecondary,
+                    : AppColors.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 3),
@@ -352,7 +367,7 @@ class _RailItem extends StatelessWidget {
                 fontWeight: FontWeight.w500,
                 color: selected
                     ? AppColors.onSecondaryContainer
-                    : AppColors.textSecondary,
+                    : AppColors.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
             ),

@@ -49,7 +49,7 @@ class ScheduleScreen extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: isCompact ? 28 : 36,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                              color: AppColors.onSurface,
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -57,7 +57,7 @@ class ScheduleScreen extends ConsumerWidget {
                             '예약이 등록된 일정만 표시돼요.',
                             style: TextStyle(
                               fontSize: isCompact ? 12 : 14,
-                              color: AppColors.textSecondary,
+                              color: AppColors.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -75,9 +75,9 @@ class ScheduleScreen extends ConsumerWidget {
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceCard,
+                      color: AppColors.surfaceLowest,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppColors.outlineVariant),
                     ),
                     padding: EdgeInsets.all(isCompact ? 8 : 12),
                     child: Column(
@@ -94,7 +94,7 @@ class ScheduleScreen extends ConsumerWidget {
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.onSurface,
                                 ),
                               ),
                               const Spacer(),
@@ -103,7 +103,7 @@ class ScheduleScreen extends ConsumerWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
+                                  color: AppColors.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -137,8 +137,7 @@ class ScheduleScreen extends ConsumerWidget {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? AppColors.softIndigo
-                                            .withValues(alpha: 0.55)
+                                        ? AppColors.surfaceContainerHigh
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(16),
                                   ),
@@ -154,7 +153,7 @@ class ScheduleScreen extends ConsumerWidget {
                                               style: TextStyle(
                                                 fontSize: isCompact ? 11 : 12,
                                                 fontWeight: FontWeight.w700,
-                                                color: AppColors.primary,
+                                                color: AppColors.primaryStrong,
                                               ),
                                             ),
                                             const SizedBox(height: 3),
@@ -163,7 +162,7 @@ class ScheduleScreen extends ConsumerWidget {
                                               style: TextStyle(
                                                 fontSize: isCompact ? 16 : 18,
                                                 fontWeight: FontWeight.w700,
-                                                color: AppColors.textPrimary,
+                                                color: AppColors.onSurface,
                                               ),
                                             ),
                                             const SizedBox(height: 3),
@@ -173,33 +172,28 @@ class ScheduleScreen extends ConsumerWidget {
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 fontSize: isCompact ? 11 : 12,
-                                                color: AppColors.textSecondary,
+                                                color:
+                                                    AppColors.onSurfaceVariant,
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
                                       const SizedBox(width: 12),
-                                      Container(
-                                        width: isCompact ? 55 : 112,
-                                        height: isCompact ? 54 : 88,
-                                        decoration: BoxDecoration(
-                                          color: item.accentColor
-                                              .withValues(alpha: 0.12),
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                        ),
-                                        child: Icon(
-                                          item.icon,
-                                          color: item.accentColor,
-                                          size: isCompact ? 24 : 32,
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: Image.asset(
+                                          item.imageAsset,
+                                          width: isCompact ? 55 : 112,
+                                          height: isCompact ? 54 : 88,
+                                          fit: BoxFit.cover,
                                         ),
                                       ),
                                       const SizedBox(width: 10),
                                       const Icon(
                                         Icons.chevron_right,
                                         size: 18,
-                                        color: AppColors.textSecondary,
+                                        color: AppColors.onSurfaceVariant,
                                       ),
                                     ],
                                   ),
@@ -218,7 +212,7 @@ class ScheduleScreen extends ConsumerWidget {
           if (isSplit && selected != null) ...[
             const SizedBox(width: 32),
             SizedBox(
-              width: width > 1400 ? 560 : 440,
+              width: width > 1400 ? 580 : 460,
               child: ReservationDetailPanel(reservation: selected),
             ),
           ],

@@ -30,12 +30,12 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
     final isWide = width >= 900;
 
     return Scaffold(
-      backgroundColor: AppColors.adminBg,
+      backgroundColor: AppColors.surface,
       body: Column(
         children: [
           Container(
             height: 71,
-            color: AppColors.bgBase,
+            color: AppColors.surface,
             padding: EdgeInsets.symmetric(horizontal: isWide ? 52 : 16),
             child: Row(
               children: [
@@ -49,7 +49,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                   child: const Text(
                     '✦',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.onPrimary,
                       fontWeight: FontWeight.w700,
                       fontSize: 20,
                     ),
@@ -66,7 +66,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
+                    color: AppColors.primaryStrong,
                   ),
                 ),
                 const Spacer(),
@@ -93,7 +93,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1,
-                      color: AppColors.primary,
+                      color: AppColors.primaryStrong,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -107,7 +107,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                   const SizedBox(height: 4),
                   const Text(
                     '회원 등급을 관리하고 전체 예약을 확인하세요.',
-                    style: TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: AppColors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 22),
                   Row(
@@ -118,7 +118,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                           width: 210,
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: AppColors.adminSidebar,
+                            color: AppColors.onSurface,
                             borderRadius: BorderRadius.circular(24),
                           ),
                           child: Column(
@@ -157,9 +157,9 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceCard,
+                            color: AppColors.surfaceLowest,
                             borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: AppColors.outlineVariant),
                           ),
                           child: _tab == 0
                               ? _buildMembersTab(members)
@@ -236,12 +236,16 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                 Chip(label: Text(m.role.label)),
                 if (m.role != UserRole.admin) ...[
                   const SizedBox(width: 8),
-                  OutlinedButton(
+                  TextButton(
                     onPressed: () {
                       ref.read(membersProvider.notifier).toggleMembership(m.id);
                     },
                     child: Text(
-                      m.role == UserRole.membership ? '일반으로 변경' : '멤버십 승급',
+                      m.role == UserRole.membership ? '멤버십 해제' : '멤버십 부여',
+                      style: const TextStyle(
+                        color: AppColors.primaryStrong,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -268,11 +272,25 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
             title: Text(r.title,
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${r.dateLabel} · 참가 ${r.participants.length}명'),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete_outline, color: AppColors.primary),
-              onPressed: () {
-                ref.read(reservationsProvider.notifier).deleteReservation(r.id);
-              },
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: () =>
+                      context.go('/reservations/new?edit=${r.id}'),
+                  child: const Text('편집',
+                      style: TextStyle(color: AppColors.primaryStrong)),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline,
+                      color: AppColors.primaryStrong),
+                  onPressed: () {
+                    ref
+                        .read(reservationsProvider.notifier)
+                        .deleteReservation(r.id);
+                  },
+                ),
+              ],
             ),
           );
         }),
@@ -329,13 +347,13 @@ class _AdminNavItem extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          color: active ? AppColors.adminSidebarActive : Colors.transparent,
+          color: active ? AppColors.surfaceContainerHigh : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: active ? AppColors.textPrimary : Colors.white,
+            color: active ? AppColors.onSurface : Colors.white,
             fontWeight: active ? FontWeight.w700 : FontWeight.w400,
           ),
         ),
