@@ -17,22 +17,25 @@ class ReservationDetailPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(roleProvider);
-    const currentMemberName = '이지은';
+    const currentMemberName = '최하늘';
+    final currentParticipantRole = role == UserRole.general
+        ? ParticipantRole.general
+        : ParticipantRole.membership;
     final isJoined = reservation.participants.any(
       (p) => !p.isGuest && p.name == currentMemberName,
     );
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
+        color: AppColors.surfaceLowest,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             child: Row(
               children: [
                 const Text(
@@ -40,15 +43,15 @@ class ReservationDetailPanel extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
+                    color: AppColors.onSurfaceVariant,
                   ),
                 ),
                 const Spacer(),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: AppColors.statusMintBg,
+                    color: AppColors.tertiaryContainer,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -56,7 +59,7 @@ class ReservationDetailPanel extends ConsumerWidget {
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.statusMintText,
+                      color: AppColors.onTertiaryContainer,
                     ),
                   ),
                 ),
@@ -66,155 +69,242 @@ class ReservationDetailPanel extends ConsumerWidget {
           const Divider(height: 1),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    height: 132,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          reservation.accentColor.withValues(alpha: 0.14),
-                          reservation.accentColor.withValues(alpha: 0.05),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Center(
-                      child: Icon(
-                        reservation.icon,
-                        size: 48,
-                        color: reservation.accentColor,
-                      ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      reservation.imageAsset,
+                      height: 220,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   Text(
-                    reservation.dateLabel,
+                    reservation.fullDateTimeLabel,
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: AppColors.primaryStrong,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    reservation.title,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    reservation.description,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textSecondary,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      const Icon(Icons.group_outlined,
-                          size: 18, color: AppColors.textSecondary),
-                      const SizedBox(width: 6),
-                      Text(
-                        '참가자 ${reservation.participants.length} / ${reservation.maxParticipants}명',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '주최: ${reservation.hostName}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: reservation.participants.map((p) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: p.isGuest
-                              ? AppColors.softIndigo
-                              : AppColors.surfaceRail,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Text(
-                          p.isGuest
-                              ? '${p.name} (게스트 · 초대: ${p.invitedBy ?? '-'})'
-                              : p.name,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 24),
                   Row(
                     children: [
                       Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () {
-                            ref
-                                .read(reservationsProvider.notifier)
-                                .toggleJoin(reservation.id, currentMemberName);
-                          },
-                          icon: Icon(
-                            isJoined ? Icons.check : Icons.person_add_alt_1,
-                            size: 18,
+                        child: Text(
+                          reservation.title,
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
                           ),
-                          label: Text(isJoined ? '참가 취소' : '참가하기'),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      OutlinedButton.icon(
-                        onPressed: (role == UserRole.membership ||
-                                role == UserRole.admin ||
-                                isJoined)
-                            ? () {
-                                final link =
-                                    '/invite/${reservation.inviteToken}';
-                                Clipboard.setData(ClipboardData(text: link));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('게스트 초대 링크가 복사되었습니다: $link'),
-                                    action: SnackBarAction(
-                                      label: '열기',
-                                      onPressed: () => context.go(link),
-                                    ),
-                                  ),
-                                );
-                              }
-                            : null,
-                        icon: const Icon(Icons.link, size: 18),
-                        label: const Text('게스트 초대'),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.group_outlined,
+                              size: 16,
+                              color: AppColors.onSecondaryContainer,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '참가인원 ${reservation.participants.length}명',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.onSecondaryContainer,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    reservation.description,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '공지사항',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          reservation.notice,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.onSurfaceVariant,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Divider(height: 1),
+                  const SizedBox(height: 8),
+                  const Text(
+                    '참가자',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  ...List.generate(reservation.participants.length, (idx) {
+                    final p = reservation.participants[idx];
+                    final numLabel = (idx + 1).toString().padLeft(2, '0');
+                    final badgeBg = switch (p.role) {
+                      ParticipantRole.membership =>
+                        AppColors.surfaceContainerHigh,
+                      ParticipantRole.general => AppColors.surfaceContainer,
+                      ParticipantRole.guest => AppColors.tertiaryContainer,
+                    };
+                    final badgeFg = switch (p.role) {
+                      ParticipantRole.membership =>
+                        AppColors.onSecondaryContainer,
+                      ParticipantRole.general => AppColors.onSurface,
+                      ParticipantRole.guest => AppColors.onTertiaryContainer,
+                    };
+                    return Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 24,
+                                child: Text(
+                                  numLabel,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  p.isHost ? '${p.name}  ·  주최자' : p.name,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.onSurface,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: badgeBg,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  p.role.label,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: badgeFg,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (idx < reservation.participants.length - 1)
+                          const Divider(height: 1),
+                      ],
+                    );
+                  }),
                 ],
               ),
+            ),
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextButton.icon(
+                  onPressed: (role == UserRole.membership ||
+                          role == UserRole.admin ||
+                          isJoined)
+                      ? () {
+                          final link = '/invite/${reservation.inviteToken}';
+                          Clipboard.setData(ClipboardData(text: link));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('게스트 초대 링크가 복사되었습니다: $link'),
+                              action: SnackBarAction(
+                                label: '열기',
+                                onPressed: () => context.go(link),
+                              ),
+                            ),
+                          );
+                        }
+                      : null,
+                  icon: const Icon(Icons.link, size: 18),
+                  label: const Text(
+                    '게스트 초대 링크 복사',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primaryStrong,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                FilledButton(
+                  onPressed: () {
+                    ref.read(reservationsProvider.notifier).toggleJoin(
+                          reservation.id,
+                          currentMemberName,
+                          currentParticipantRole,
+                        );
+                  },
+                  child: Text(isJoined ? '참가 취소' : '참가하기'),
+                ),
+              ],
             ),
           ),
         ],

@@ -11,109 +11,233 @@ class MyPageScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(roleProvider);
     final reservations = ref.watch(reservationsProvider);
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final isCompact = MediaQuery.sizeOf(context).width < 768;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 52,
+        vertical: isCompact ? 18 : 32,
+      ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+          constraints: const BoxConstraints(maxWidth: 1120),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Row(
-                    children: [
-                      const CircleAvatar(
-                        radius: 28,
-                        backgroundColor: AppColors.secondaryContainer,
-                        child: Icon(
-                          Icons.person,
-                          color: AppColors.onSecondaryContainer,
-                          size: 28,
-                        ),
+              const Text(
+                'MY PAGE',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1,
+                  color: AppColors.primaryStrong,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '마이페이지',
+                style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '내 등급과 모임 일정을 한곳에서 관리하세요.',
+                style: TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '최하늘',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'haneul@example.com',
+                            style: TextStyle(color: AppColors.onSurfaceVariant),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Text(
+                          '내 등급',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.secondaryContainer,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            role.label,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 14),
+                    OutlinedButton.icon(
+                      onPressed: () => context.go('/login'),
+                      icon: const Icon(Icons.logout, size: 16),
+                      label: const Text('로그아웃'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              Flex(
+                direction: isWide ? Axis.horizontal : Axis.vertical,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
                                 const Text(
-                                  '이지은',
+                                  '내가 만든 예약',
                                   style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700),
                                 ),
-                                const SizedBox(width: 8),
+                                const Spacer(),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
+                                      horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
                                     color: AppColors.secondaryContainer,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Text(
-                                    role.label,
-                                    style: const TextStyle(
+                                  child: const Text(
+                                    '2개',
+                                    style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.onSecondaryContainer,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'jieun@newchisan.kr',
-                              style: TextStyle(color: AppColors.textSecondary),
-                            ),
+                            const SizedBox(height: 12),
+                            ...reservations.skip(3).take(2).map(
+                                  (r) => ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Image.asset(
+                                        r.imageAsset,
+                                        width: 48,
+                                        height: 48,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                    title: Text(r.title,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700)),
+                                    subtitle: Text(r.dateLabel),
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () =>
+                                        context.go('/reservations/${r.id}'),
+                                  ),
+                                ),
                           ],
                         ),
                       ),
-                      OutlinedButton(
-                        onPressed: () => context.go('/login'),
-                        child: const Text('로그인 전환'),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        '참가 중인 일정',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                  SizedBox(width: isWide ? 20 : 0, height: isWide ? 0 : 16),
+                  Flexible(
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Text(
+                                  '참가 신청한 예약',
+                                  style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700),
+                                ),
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.secondaryContainer,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Text(
+                                    '2개',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            ...reservations.skip(1).take(2).map(
+                                  (r) => ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Image.asset(
+                                        r.imageAsset,
+                                        width: 48,
+                                        height: 48,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                    title: Text(r.title,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700)),
+                                    subtitle: Text(r.dateLabel),
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () =>
+                                        context.go('/reservations/${r.id}'),
+                                  ),
+                                ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      ...reservations.take(3).map(
-                            (r) => ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(r.title,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700)),
-                              subtitle: Text(r.dateLabel),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => context.go('/reservations/${r.id}'),
-                            ),
-                          ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),

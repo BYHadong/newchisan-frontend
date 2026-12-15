@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/models.dart';
 
@@ -25,135 +24,267 @@ final selectedReservationIdProvider =
 
 class ReservationsNotifier extends Notifier<List<Reservation>> {
   @override
-  List<Reservation> build() => const [
+  List<Reservation> build() => [
         Reservation(
           id: 'res-1',
           dateLabel: '11월 14일 (토)  ·  14:00',
+          fullDateTimeLabel: '2026년 11월 14일 (토)  ·  14:00–16:00',
+          startDate: DateTime(2026, 11, 14, 14, 0),
           title: '가을 독서 모임',
           description: '함께 읽은 책에 대해 편하게 이야기해요.',
-          hostName: '김민수',
+          notice:
+              '이번 모임에서는 각자 최근에 읽은 책 한 권을 소개해요. 인상 깊었던 문장과 함께 이야기를 들려주세요. 모임 시작 10분 전부터 입장할 수 있어요.',
+          hostName: '김서윤',
           maxParticipants: 10,
-          accentColor: Color(0xFFAC2550),
-          icon: Icons.menu_book_rounded,
+          imageAsset: 'assets/images/event_book.png',
           inviteToken: 'autumn-book-1114',
-          participants: [
-            Participant(id: 'p-1', name: '김민수 (주최자)'),
-            Participant(id: 'p-2', name: '이지은'),
-            Participant(id: 'p-3', name: '게스트_하늘', isGuest: true, invitedBy: '이지은'),
+          participants: const [
+            Participant(
+              id: 'p-1',
+              name: '김서윤',
+              role: ParticipantRole.membership,
+              isHost: true,
+            ),
+            Participant(
+              id: 'p-2',
+              name: '박지호',
+              role: ParticipantRole.general,
+            ),
+            Participant(
+              id: 'p-3',
+              name: '이은별',
+              role: ParticipantRole.membership,
+            ),
+            Participant(
+              id: 'p-4',
+              name: '달콩',
+              role: ParticipantRole.guest,
+              invitedBy: '이은별',
+            ),
           ],
         ),
         Reservation(
           id: 'res-2',
           dateLabel: '11월 14일 (토)  ·  19:00',
+          fullDateTimeLabel: '2026년 11월 14일 (토)  ·  19:00–20:30',
+          startDate: DateTime(2026, 11, 14, 19, 0),
           title: '저녁 러닝 크루',
           description: '가벼운 페이스로 함께 달려요.',
-          hostName: '박서준',
+          notice: '파티룸에 짐을 보관한 뒤 한강 코스로 5km 가볍게 달립니다.',
+          hostName: '박지호',
           maxParticipants: 12,
-          accentColor: Color(0xFF242941),
-          icon: Icons.directions_run_rounded,
+          imageAsset: 'assets/images/event_running.png',
           inviteToken: 'evening-run-1114',
-          participants: [
-            Participant(id: 'p-4', name: '박서준 (주최자)'),
-            Participant(id: 'p-5', name: '최유리'),
+          participants: const [
+            Participant(
+              id: 'p-5',
+              name: '박지호',
+              role: ParticipantRole.membership,
+              isHost: true,
+            ),
+            Participant(
+              id: 'p-6',
+              name: '최하늘',
+              role: ParticipantRole.membership,
+            ),
           ],
         ),
         Reservation(
           id: 'res-3',
           dateLabel: '11월 18일 (수)  ·  20:00',
+          fullDateTimeLabel: '2026년 11월 18일 (수)  ·  20:00–21:30',
+          startDate: DateTime(2026, 11, 18, 20, 0),
           title: '수요 스터디',
           description: '각자 할 일을 가져와 조용히 집중해요.',
-          hostName: '정우성',
+          notice: '노트북, 책 등 각자 집중할 작업물을 챙겨와 주세요.',
+          hostName: '이은별',
           maxParticipants: 8,
-          accentColor: Color(0xFF4F5D75),
-          icon: Icons.laptop_mac_rounded,
+          imageAsset: 'assets/images/event_study.png',
           inviteToken: 'wed-study-1118',
-          participants: [
-            Participant(id: 'p-6', name: '정우성 (주최자)'),
+          participants: const [
+            Participant(
+              id: 'p-7',
+              name: '이은별',
+              role: ParticipantRole.membership,
+              isHost: true,
+            ),
+            Participant(
+              id: 'p-8',
+              name: '최하늘',
+              role: ParticipantRole.membership,
+            ),
           ],
         ),
         Reservation(
           id: 'res-4',
           dateLabel: '11월 21일 (토)  ·  15:00',
+          fullDateTimeLabel: '2026년 11월 21일 (토)  ·  15:00–16:30',
+          startDate: DateTime(2026, 11, 21, 15, 0),
           title: '커피 테이스팅',
           description: '원두별 향과 맛을 비교해요.',
-          hostName: '한소희',
+          notice: '싱글 오리진 원두 4종을 핸드드립으로 추출해 시음합니다.',
+          hostName: '최하늘',
           maxParticipants: 8,
-          accentColor: Color(0xFF7F4F24),
-          icon: Icons.coffee_rounded,
+          imageAsset: 'assets/images/event_coffee.png',
           inviteToken: 'coffee-taste-1121',
-          participants: [
-            Participant(id: 'p-7', name: '한소희 (주최자)'),
-            Participant(id: 'p-8', name: '강동원'),
-            Participant(id: 'p-9', name: '게스트_모카', isGuest: true, invitedBy: '한소희'),
+          participants: const [
+            Participant(
+              id: 'p-9',
+              name: '최하늘',
+              role: ParticipantRole.membership,
+              isHost: true,
+            ),
+            Participant(
+              id: 'p-10',
+              name: '김서윤',
+              role: ParticipantRole.membership,
+            ),
+            Participant(
+              id: 'p-11',
+              name: '모카',
+              role: ParticipantRole.guest,
+              invitedBy: '최하늘',
+            ),
           ],
         ),
         Reservation(
           id: 'res-5',
           dateLabel: '11월 24일 (화)  ·  19:30',
+          fullDateTimeLabel: '2026년 11월 24일 (화)  ·  19:30–21:30',
+          startDate: DateTime(2026, 11, 24, 19, 30),
           title: '영화 이야기',
           description: '한 편의 영화에서 기억에 남은 장면을 나눠요.',
-          hostName: '이도현',
+          notice: '스포일러 주의! 미리 보고 오시면 더 즐겁게 대화할 수 있어요.',
+          hostName: '김서윤',
           maxParticipants: 10,
-          accentColor: Color(0xFF5E548E),
-          icon: Icons.movie_creation_outlined,
+          imageAsset: 'assets/images/event_movie.png',
           inviteToken: 'movie-talk-1124',
-          participants: [
-            Participant(id: 'p-10', name: '이도현 (주최자)'),
-            Participant(id: 'p-11', name: '송혜교'),
+          participants: const [
+            Participant(
+              id: 'p-12',
+              name: '김서윤',
+              role: ParticipantRole.membership,
+              isHost: true,
+            ),
+            Participant(
+              id: 'p-13',
+              name: '박지호',
+              role: ParticipantRole.general,
+            ),
           ],
         ),
         Reservation(
           id: 'res-6',
           dateLabel: '11월 27일 (금)  ·  17:00',
+          fullDateTimeLabel: '2026년 11월 27일 (금)  ·  17:00–18:30',
+          startDate: DateTime(2026, 11, 27, 17, 0),
           title: '주말 사진 산책',
           description: '동네 골목을 걸으며 필름 사진을 찍어요.',
-          hostName: '김태리',
+          notice: '필름 카메라 또는 스마트폰 모두 환영합니다.',
+          hostName: '최하늘',
           maxParticipants: 6,
-          accentColor: Color(0xFF2A9D8F),
-          icon: Icons.camera_alt_outlined,
+          imageAsset: 'assets/images/event_photo.png',
           inviteToken: 'photo-walk-1127',
-          participants: [
-            Participant(id: 'p-12', name: '김태리 (주최자)'),
+          participants: const [
+            Participant(
+              id: 'p-14',
+              name: '최하늘',
+              role: ParticipantRole.membership,
+              isHost: true,
+            ),
+            Participant(
+              id: 'p-15',
+              name: '이은별',
+              role: ParticipantRole.membership,
+            ),
           ],
         ),
       ];
 
-  void createReservation({
+  String createReservation({
     required String title,
     required String dateLabel,
+    required String fullDateTimeLabel,
+    required DateTime startDate,
     required String description,
+    required String notice,
+    required String imageAsset,
     required int maxParticipants,
     required String hostName,
+    required ParticipantRole hostRole,
   }) {
     final id = 'res-${DateTime.now().millisecondsSinceEpoch}';
     final created = Reservation(
       id: id,
       dateLabel: dateLabel,
+      fullDateTimeLabel: fullDateTimeLabel,
+      startDate: startDate,
       title: title,
       description: description,
+      notice: notice,
       hostName: hostName,
       maxParticipants: maxParticipants,
-      accentColor: const Color(0xFFAC2550),
-      icon: Icons.celebration_outlined,
+      imageAsset: imageAsset,
       inviteToken: 'invite-$id',
       participants: [
-        Participant(id: 'p-host-$id', name: '$hostName (주최자)'),
+        Participant(
+          id: 'p-host-$id',
+          name: hostName,
+          role: hostRole,
+          isHost: true,
+        ),
       ],
     );
     state = [created, ...state];
+    return id;
   }
 
-  void toggleJoin(String reservationId, String memberName) {
+  void updateReservation({
+    required String id,
+    required String title,
+    required String dateLabel,
+    required String fullDateTimeLabel,
+    required DateTime startDate,
+    required String description,
+    required String notice,
+    required String imageAsset,
+  }) {
     state = [
       for (final res in state)
-        if (res.id == reservationId)
-          _toggleMember(res, memberName)
+        if (res.id == id)
+          res.copyWith(
+            title: title,
+            dateLabel: dateLabel,
+            fullDateTimeLabel: fullDateTimeLabel,
+            startDate: startDate,
+            description: description,
+            notice: notice,
+            imageAsset: imageAsset,
+          )
         else
           res,
     ];
   }
 
-  Reservation _toggleMember(Reservation res, String memberName) {
+  void toggleJoin(
+    String reservationId,
+    String memberName,
+    ParticipantRole memberRole,
+  ) {
+    state = [
+      for (final res in state)
+        if (res.id == reservationId)
+          _toggleMember(res, memberName, memberRole)
+        else
+          res,
+    ];
+  }
+
+  Reservation _toggleMember(
+    Reservation res,
+    String memberName,
+    ParticipantRole memberRole,
+  ) {
     final exists = res.participants.any(
       (p) => !p.isGuest && p.name == memberName,
     );
@@ -170,6 +301,7 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
         Participant(
           id: 'p-${DateTime.now().millisecondsSinceEpoch}',
           name: memberName,
+          role: memberRole,
         ),
       ],
     );
@@ -185,7 +317,7 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
               Participant(
                 id: 'g-${DateTime.now().millisecondsSinceEpoch}',
                 name: guestNickname,
-                isGuest: true,
+                role: ParticipantRole.guest,
                 invitedBy: res.hostName,
               ),
             ],
@@ -210,22 +342,18 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
   List<GoodsItem> build() => const [
         GoodsItem(
           id: 'g-1',
-          name: '홀로라이브 아크릴 스탠드',
-          giver: '김민수',
-          receiver: '이지은',
-          dateLabel: '11월 14일 (토)',
-          memo: '파티룸 수납장 2번 칸 보관 중',
+          name: '독서 모임 나눔 도서',
+          meetingTag: '가을 독서 모임 · 파티룸',
+          giver: '김서윤',
+          givenDate: '2026.11.14',
+          receiver: '박지호',
+          receivedDate: '미수령',
+          description: '모임에서 함께 읽은 책을 나눔해요. 사진에서 책 상태를 확인해 주세요.',
+          photoAssets: [
+            'assets/images/event_book.png',
+            'assets/images/event_study.png',
+          ],
           isReceived: false,
-        ),
-        GoodsItem(
-          id: 'g-2',
-          name: '한정판 포토카드 세트',
-          giver: '박서준',
-          receiver: '최유리',
-          dateLabel: '11월 10일 (화)',
-          memo: '현장 직접 전달 완료',
-          isReceived: true,
-          verifiedAt: '11월 10일 20:15',
         ),
       ];
 
@@ -233,24 +361,41 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
     required String name,
     required String giver,
     required String receiver,
-    required String memo,
+    required String description,
   }) {
+    final now = DateTime.now();
+    final dateStr =
+        '${now.year}.${now.month.toString().padLeft(2, '0')}.${now.day.toString().padLeft(2, '0')}';
     final item = GoodsItem(
-      id: 'g-${DateTime.now().millisecondsSinceEpoch}',
+      id: 'g-${now.millisecondsSinceEpoch}',
       name: name,
+      meetingTag: '파티룸 · 굿즈대장',
       giver: giver,
+      givenDate: dateStr,
       receiver: receiver,
-      dateLabel: '오늘',
-      memo: memo,
+      receivedDate: '미수령',
+      description: description.isEmpty ? '사진에서 굿즈 상태를 확인해 주세요.' : description,
+      photoAssets: const [
+        'assets/images/event_book.png',
+        'assets/images/event_coffee.png',
+      ],
     );
     state = [item, ...state];
   }
 
-  void verifyReceipt(String id) {
+  void verifyReceipt(String id, {String? verificationPhotoAsset}) {
+    final now = DateTime.now();
+    final dateStr =
+        '${now.year}.${now.month.toString().padLeft(2, '0')}.${now.day.toString().padLeft(2, '0')}';
     state = [
       for (final item in state)
         if (item.id == id)
-          item.copyWith(isReceived: true, verifiedAt: '방금 전')
+          item.copyWith(
+            isReceived: true,
+            receivedDate: dateStr,
+            verificationPhotoAsset:
+                verificationPhotoAsset ?? 'assets/images/event_book.png',
+          )
         else
           item,
     ];
@@ -261,26 +406,98 @@ final goodsProvider = NotifierProvider<GoodsNotifier, List<GoodsItem>>(
   GoodsNotifier.new,
 );
 
+class TempUsesNotifier extends Notifier<List<TempUseItem>> {
+  @override
+  List<TempUseItem> build() => [
+        TempUseItem(
+          id: 't-1',
+          date: DateTime(2026, 11, 20),
+          dateLabel: '11월 20일 (금) · 하루',
+          fullDateLabel: '2026년 11월 20일 (금)',
+          purpose: '굿즈 정리와 포장',
+          detailPurpose: '굿즈 정리와 포장을 위해 잠시 사용해요.',
+          requester: '김서윤',
+          createdAt: '2026.11.14',
+          isCompleted: false,
+        ),
+        TempUseItem(
+          id: 't-2',
+          date: DateTime(2026, 11, 22),
+          dateLabel: '11월 22일 (일) · 하루',
+          fullDateLabel: '2026년 11월 22일 (일)',
+          purpose: '소모임 회의 자료 준비',
+          detailPurpose: '소모임 회의 자료 준비를 위해 잠시 사용해요.',
+          requester: '박지호',
+          createdAt: '2026.11.15',
+          isCompleted: false,
+        ),
+        TempUseItem(
+          id: 't-3',
+          date: DateTime(2026, 11, 12),
+          dateLabel: '11월 12일 (목) · 하루',
+          fullDateLabel: '2026년 11월 12일 (목)',
+          purpose: '대관 전 공간 점검',
+          detailPurpose: '대관 전 공간 점검을 진행했어요.',
+          requester: '이은별',
+          createdAt: '2026.11.10',
+          isCompleted: true,
+        ),
+      ];
+
+  String addTempUse({
+    required DateTime date,
+    required String detailPurpose,
+    required String requester,
+  }) {
+    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+    final wd = weekdays[date.weekday - 1];
+    final now = DateTime.now();
+    final id = 't-${now.millisecondsSinceEpoch}';
+    final shortPurpose = detailPurpose.length > 22
+        ? '${detailPurpose.substring(0, 22)}...'
+        : detailPurpose;
+
+    final item = TempUseItem(
+      id: id,
+      date: date,
+      dateLabel: '${date.month}월 ${date.day}일 ($wd) · 하루',
+      fullDateLabel: '${date.year}년 ${date.month}월 ${date.day}일 ($wd)',
+      purpose: shortPurpose,
+      detailPurpose: detailPurpose,
+      requester: requester,
+      createdAt:
+          '${now.year}.${now.month.toString().padLeft(2, '0')}.${now.day.toString().padLeft(2, '0')}',
+      isCompleted: false,
+    );
+    state = [item, ...state];
+    return id;
+  }
+}
+
+final tempUsesProvider = NotifierProvider<TempUsesNotifier, List<TempUseItem>>(
+  TempUsesNotifier.new,
+);
+
 class MembersNotifier extends Notifier<List<MemberRecord>> {
   @override
   List<MemberRecord> build() => const [
         MemberRecord(
           id: 'm-1',
-          name: '운영자',
-          email: 'admin@newchisan.kr',
-          role: UserRole.admin,
-        ),
-        MemberRecord(
-          id: 'm-2',
-          name: '김민수',
-          email: 'minsu@newchisan.kr',
+          name: '최하늘',
+          email: 'haneul@example.com',
           role: UserRole.membership,
         ),
         MemberRecord(
-          id: 'm-3',
-          name: '이지은',
-          email: 'jieun@newchisan.kr',
+          id: 'm-2',
+          name: '박지호',
+          email: 'jiho@example.com',
           role: UserRole.general,
+        ),
+        MemberRecord(
+          id: 'm-3',
+          name: '윤지민',
+          email: 'jimin@example.com',
+          role: UserRole.admin,
         ),
       ];
 
@@ -296,6 +513,19 @@ class MembersNotifier extends Notifier<List<MemberRecord>> {
         else
           m,
     ];
+  }
+
+  void addMember({
+    required String name,
+    required String email,
+  }) {
+    final item = MemberRecord(
+      id: 'm-${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      email: email,
+      role: UserRole.general,
+    );
+    state = [...state, item];
   }
 }
 

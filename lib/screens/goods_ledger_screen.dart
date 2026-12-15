@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -68,7 +69,7 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                        color: AppColors.primaryStrong,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -77,7 +78,7 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
                       style: TextStyle(
                         fontSize: isCompact ? 24 : 29,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: AppColors.onSurface,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -85,14 +86,14 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
                       '전달부터 수령 인증까지 한곳에 기록해요.',
                       style: TextStyle(
                         fontSize: 14,
-                        color: AppColors.textSecondary,
+                        color: AppColors.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
               FilledButton.icon(
-                onPressed: () => _showAddGoodsDialog(context),
+                onPressed: () => context.go('/goods/new'),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('굿즈 등록'),
               ),
@@ -103,133 +104,208 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  flex: 5,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceCard,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        TextField(
-                          controller: _searchController,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            hintText: '굿즈명, 전달자, 수령자로 검색',
-                            prefixIcon: const Icon(Icons.search),
-                            suffixIcon: _searchController.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.close),
-                                    onPressed: () {
-                                      _searchController.clear();
-                                      setState(() {});
-                                    },
-                                  )
-                                : null,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          children: ['전체', '굿즈명', '전달자', '수령자'].map((label) {
-                            final active = _filterBy == label;
-                            return ChoiceChip(
-                              label: Text(label),
-                              selected: active,
-                              selectedColor: AppColors.softIndigo,
-                              onSelected: (_) =>
-                                  setState(() => _filterBy = label),
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Text(
-                              '굿즈 기록 ${filtered.length}건',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
+                SizedBox(
+                  width: isSplit ? 430 : null,
+                  child: Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceLowest,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.outlineVariant),
+                      ),
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextField(
+                            controller: _searchController,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              hintText: '굿즈명, 전달자, 수령자로 검색',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: _searchController.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() {});
+                                      },
+                                    )
+                                  : null,
                             ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 9, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.softIndigo,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '수령 대기 $waitingCount건',
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            children: ['전체', '굿즈명', '전달자', '수령자'].map((label) {
+                              final active = _filterBy == label;
+                              return ChoiceChip(
+                                label: Text(label),
+                                selected: active,
+                                selectedColor: AppColors.secondaryContainer,
+                                onSelected: (_) =>
+                                    setState(() => _filterBy = label),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Text(
+                                '굿즈 기록 ${filtered.length}건',
                                 style: const TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        const Divider(height: 1),
-                        Expanded(
-                          child: ListView.separated(
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              final item = filtered[index];
-                              return ListTile(
-                                selected: selected?.id == item.id,
-                                selectedTileColor:
-                                    AppColors.softIndigo.withValues(alpha: 0.45),
-                                onTap: () =>
-                                    setState(() => _selectedId = item.id),
-                                title: Text(
-                                  item.name,
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 9, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '수령 대기 $waitingCount건',
                                   style: const TextStyle(
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                subtitle: Text(
-                                  '${item.giver} → ${item.receiver} · ${item.dateLabel}',
-                                ),
-                                trailing: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: item.isReceived
-                                        ? AppColors.statusMintBg
-                                        : AppColors.softIndigo,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    item.isReceived ? '수령 완료' : '수령 대기',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: item.isReceived
-                                          ? AppColors.statusMintText
-                                          : AppColors.onSecondaryContainer,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          const Divider(height: 1),
+                          const SizedBox(height: 10),
+                          Expanded(
+                            child: ListView.separated(
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final item = filtered[index];
+                                final isSelected = selected?.id == item.id;
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(18),
+                                  onTap: () {
+                                    setState(() => _selectedId = item.id);
+                                    if (!isSplit && !item.isReceived) {
+                                      context.go('/goods/${item.id}/verify');
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? AppColors.surfaceContainerHigh
+                                          : AppColors.surfaceContainer,
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: AppColors.outlineVariant,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              child: Image.asset(
+                                                item.photoAssets.first,
+                                                width: 48,
+                                                height: 48,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    item.name,
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      fontSize: 15,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: item.isReceived
+                                                          ? AppColors
+                                                              .tertiaryContainer
+                                                          : AppColors
+                                                              .surfaceLowest,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              6),
+                                                    ),
+                                                    child: Text(
+                                                      item.isReceived
+                                                          ? '수령 완료'
+                                                          : '수령 대기',
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: item.isReceived
+                                                            ? AppColors
+                                                                .onTertiaryContainer
+                                                            : AppColors
+                                                                .onSurface,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const Icon(Icons.chevron_right,
+                                                size: 18),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          item.meetingTag,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        const Divider(height: 1),
+                                        const SizedBox(height: 8),
+                                        _MiniRow('전달자', item.giver),
+                                        _MiniRow('전달 일자', item.givenDate),
+                                        _MiniRow('수령자', item.receiver),
+                                        _MiniRow('수령 일자', item.receivedDate),
+                                      ],
                                     ),
                                   ),
-                                ),
-                              );
-                            },
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 if (isSplit && selected != null) ...[
                   const SizedBox(width: 24),
                   Expanded(
-                    flex: 5,
                     child: _GoodsDetailCard(item: selected),
                   ),
                 ],
@@ -240,64 +316,35 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
       ),
     );
   }
+}
 
-  Future<void> _showAddGoodsDialog(BuildContext context) async {
-    final nameCtrl = TextEditingController();
-    final giverCtrl = TextEditingController(text: '김민수');
-    final receiverCtrl = TextEditingController();
-    final memoCtrl = TextEditingController();
+class _MiniRow extends StatelessWidget {
+  const _MiniRow(this.label, this.value);
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('굿즈 등록'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: '굿즈명'),
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.onSurfaceVariant,
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: giverCtrl,
-                decoration: const InputDecoration(labelText: '전달자'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: receiverCtrl,
-                decoration: const InputDecoration(labelText: '수령자'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: memoCtrl,
-                decoration: const InputDecoration(labelText: '보관 위치 / 메모'),
-              ),
-            ],
+            ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (nameCtrl.text.trim().isEmpty ||
-                  receiverCtrl.text.trim().isEmpty) {
-                return;
-              }
-              ref.read(goodsProvider.notifier).addGoods(
-                    name: nameCtrl.text.trim(),
-                    giver: giverCtrl.text.trim(),
-                    receiver: receiverCtrl.text.trim(),
-                    memo: memoCtrl.text.trim(),
-                  );
-              Navigator.pop(ctx);
-            },
-            child: const Text('등록'),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -305,101 +352,700 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
   }
 }
 
-class _GoodsDetailCard extends ConsumerWidget {
+class _GoodsDetailCard extends StatelessWidget {
   const _GoodsDetailCard({required this.item});
 
   final GoodsItem item;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
+        color: AppColors.surfaceLowest,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.outlineVariant),
       ),
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Text(
+            item.isReceived ? '수령 완료' : '수령자 · 2단계',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primaryStrong,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            item.name,
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            '전달자가 올린 사진과 내용을 확인하세요.',
+            style: TextStyle(color: AppColors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          const Divider(height: 1),
+          const SizedBox(height: 16),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 6,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              '전달 사진 ${item.photoAssets.length}장',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: item.isReceived
+                                    ? AppColors.tertiaryContainer
+                                    : AppColors.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                item.isReceived ? '수령 완료' : '수령 대기',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: item.photoAssets
+                              .map(
+                                (asset) => Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: Image.asset(
+                                        asset,
+                                        height: 170,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          item.description,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    flex: 4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceContainer,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                '전달 및 수령 내역',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              _MiniRow('전달자', item.giver),
+                              _MiniRow('전달 일자', item.givenDate),
+                              _MiniRow('수령자', item.receiver),
+                              _MiniRow('수령 일자', item.receivedDate),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (!item.isReceived)
+                          FilledButton.icon(
+                            onPressed: () =>
+                                context.go('/goods/${item.id}/verify'),
+                            icon: const Icon(Icons.camera_alt_outlined,
+                                size: 18),
+                            label: const Text('수령 인증하기'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class GoodsCreateScreen extends ConsumerStatefulWidget {
+  const GoodsCreateScreen({super.key});
+
+  @override
+  ConsumerState<GoodsCreateScreen> createState() => _GoodsCreateScreenState();
+}
+
+class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
+  final _nameCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  final _receiverCtrl = TextEditingController(text: '박지호');
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _descCtrl.dispose();
+    _receiverCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final isCompact = MediaQuery.sizeOf(context).width < 768;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 52,
+        vertical: isCompact ? 18 : 32,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                '굿즈 상세',
+                '전달자 · 1단계',
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
+                  color: AppColors.primaryStrong,
                 ),
               ),
-              const Spacer(),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: item.isReceived
-                      ? AppColors.statusMintBg
-                      : AppColors.softIndigo,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  item.isReceived ? '수령 완료' : '수령 대기',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: item.isReceived
-                        ? AppColors.statusMintText
-                        : AppColors.onSecondaryContainer,
+              const SizedBox(height: 4),
+              const Text(
+                '굿즈 등록',
+                style: TextStyle(fontSize: 29, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '굿즈 사진과 내용을 남기고 수령자를 지정해 주세요.',
+                style: TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 22),
+              Flex(
+                direction: isWide ? Axis.horizontal : Axis.vertical,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    flex: isWide ? 4 : 0,
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              '굿즈 사진',
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Text(
+                                '사진 1장당 최대 20MB',
+                                style: TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Image.asset(
+                                      'assets/images/event_book.png',
+                                      height: 110,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Image.asset(
+                                      'assets/images/event_study.png',
+                                      height: 110,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () {},
+                              icon: const Icon(Icons.attach_file, size: 16),
+                              label: const Text('파일 첨부'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  SizedBox(width: isWide ? 24 : 0, height: isWide ? 0 : 18),
+                  Flexible(
+                    flex: isWide ? 6 : 0,
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text('굿즈명',
+                                style: TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: _nameCtrl,
+                              decoration: const InputDecoration(
+                                  hintText: '예: 독서 모임 나눔 도서'),
+                            ),
+                            const SizedBox(height: 14),
+                            const Text('내용',
+                                style: TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: _descCtrl,
+                              maxLines: 3,
+                              decoration: const InputDecoration(
+                                hintText:
+                                    '모임에서 함께 읽은 책을 나눔해요. 사진에서 책 상태를 확인해 주세요.',
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            const Text('수령자',
+                                style: TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 6),
+                            TextField(controller: _receiverCtrl),
+                            const SizedBox(height: 18),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                OutlinedButton(
+                                  onPressed: () => context.go('/goods'),
+                                  child: const Text('취소'),
+                                ),
+                                const SizedBox(width: 10),
+                                FilledButton.icon(
+                                  onPressed: () {
+                                    if (_nameCtrl.text.trim().isEmpty ||
+                                        _receiverCtrl.text.trim().isEmpty) {
+                                      return;
+                                    }
+                                    ref.read(goodsProvider.notifier).addGoods(
+                                          name: _nameCtrl.text.trim(),
+                                          giver: '김서윤',
+                                          receiver: _receiverCtrl.text.trim(),
+                                          description: _descCtrl.text.trim(),
+                                        );
+                                    context.go('/goods');
+                                  },
+                                  icon: const Icon(Icons.add, size: 18),
+                                  label: const Text('굿즈 등록하기'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 18),
-          Text(
-            item.name,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-            ),
+        ),
+      ),
+    );
+  }
+}
+
+class GoodsVerifyScreen extends ConsumerWidget {
+  const GoodsVerifyScreen({super.key, required this.goodsId});
+
+  final String goodsId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final goods = ref.watch(goodsProvider);
+    final found = goods.where((g) => g.id == goodsId);
+    final item =
+        found.isNotEmpty ? found.first : (goods.isNotEmpty ? goods.first : null);
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final isCompact = MediaQuery.sizeOf(context).width < 768;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 52,
+        vertical: isCompact ? 18 : 32,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '수령자 · 3단계',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryStrong,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '수령 인증',
+                style: TextStyle(fontSize: 29, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '굿즈를 받았다면 인증 사진을 올리고 수령을 완료해 주세요.',
+                style: TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 22),
+              if (item != null)
+                Flex(
+                  direction: isWide ? Axis.horizontal : Axis.vertical,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      flex: isWide ? 4 : 0,
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.asset(
+                                    item.photoAssets.first,
+                                    width: 56,
+                                    height: 56,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.name,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700),
+                                      ),
+                                      Text(
+                                        '수령자 ${item.receiver}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const Text(
+                              '수령을 완료하면 수령 일자와 인증 사진이 굿즈대장에 기록돼요.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: isWide ? 24 : 0, height: isWide ? 0 : 18),
+                    Flexible(
+                      flex: isWide ? 6 : 0,
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                '인증 사진',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Image.asset(
+                                  item.photoAssets.first,
+                                  height: 160,
+                                  width: 220,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  FilledButton.icon(
+                                    onPressed: () {
+                                      ref
+                                          .read(goodsProvider.notifier)
+                                          .verifyReceipt(item.id);
+                                      context.go('/goods/${item.id}/complete');
+                                    },
+                                    icon: const Icon(Icons.check, size: 18),
+                                    label: const Text('수령 완료하기'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
           ),
-          const SizedBox(height: 12),
-          Text('전달자: ${item.giver}'),
-          const SizedBox(height: 4),
-          Text('수령자: ${item.receiver}'),
-          const SizedBox(height: 4),
-          Text('등록일: ${item.dateLabel}'),
-          if (item.memo.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              item.memo,
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-          ],
-          if (item.verifiedAt != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              '수령 인증 시각: ${item.verifiedAt}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.statusMintText,
-                fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class GoodsCompleteScreen extends ConsumerWidget {
+  const GoodsCompleteScreen({super.key, required this.goodsId});
+
+  final String goodsId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final goods = ref.watch(goodsProvider);
+    final found = goods.where((g) => g.id == goodsId);
+    final item =
+        found.isNotEmpty ? found.first : (goods.isNotEmpty ? goods.first : null);
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final isCompact = MediaQuery.sizeOf(context).width < 768;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 52,
+        vertical: isCompact ? 18 : 32,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '굿즈대장',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryStrong,
+                ),
               ),
-            ),
-          ],
-          const Spacer(),
-          if (!item.isReceived)
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () {
-                  ref.read(goodsProvider.notifier).verifyReceipt(item.id);
-                },
-                icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                label: const Text('수령 인증 완료 처리'),
+              const SizedBox(height: 4),
+              const Text(
+                '수령 완료',
+                style: TextStyle(fontSize: 29, fontWeight: FontWeight.w700),
               ),
-            ),
-        ],
+              const SizedBox(height: 22),
+              if (item != null)
+                Flex(
+                  direction: isWide ? Axis.horizontal : Axis.vertical,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      flex: isWide ? 4 : 0,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.tertiaryContainer,
+                                        borderRadius:
+                                            BorderRadius.circular(24),
+                                      ),
+                                      child: const Icon(
+                                        Icons.check,
+                                        color: AppColors.onTertiaryContainer,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 9, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.tertiaryContainer,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        '수령 완료',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.onTertiaryContainer,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  '수령을 기록했어요',
+                                  style: TextStyle(
+                                    fontSize: 23,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  '인증 사진과 수령 일자가 굿즈대장에 저장되었어요.',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          FilledButton(
+                            onPressed: () => context.go('/goods'),
+                            child: const Text('굿즈대장으로 돌아가기'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: isWide ? 24 : 0, height: isWide ? 0 : 18),
+                    Flexible(
+                      flex: isWide ? 6 : 0,
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.name,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              _MiniRow('전달자', item.giver),
+                              _MiniRow('전달 일자', item.givenDate),
+                              _MiniRow('수령자', item.receiver),
+                              _MiniRow('수령 일자', item.receivedDate),
+                              const SizedBox(height: 14),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Image.asset(
+                                  item.verificationPhotoAsset ??
+                                      item.photoAssets.first,
+                                  height: 180,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
