@@ -1,18 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:table_calendar/table_calendar.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/reservation_detail_panel.dart';
 
-class ScheduleScreen extends ConsumerWidget {
+class ScheduleScreen extends ConsumerStatefulWidget {
   const ScheduleScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ScheduleScreen> createState() => _ScheduleScreenState();
+}
+
+class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
+  bool _showCalendar = false;
+  DateTime _focusedDay = DateTime(2026, 11, 14);
+  DateTime _selectedDay = DateTime(2026, 11, 14);
+
+  @override
+  Widget build(BuildContext context) {
     final role = ref.watch(roleProvider);
     final reservations = ref.watch(reservationsProvider);
+    final tempUses = ref.watch(tempUsesProvider);
     final selectedId = ref.watch(selectedReservationIdProvider);
     final width = MediaQuery.sizeOf(context).width;
     final isSplit = width >= 1024;
@@ -98,18 +109,88 @@ class ScheduleScreen extends ConsumerWidget {
                                 ),
                               ),
                               const Spacer(),
-                              const Text(
-                                '일정순',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.onSurfaceVariant,
+                              SegmentedButton<bool>(
+                                showSelectedIcon: false,
+                                style: ButtonStyle(
+                                  visualDensity: VisualDensity.compact,
+                                  textStyle: WidgetStateProperty.all(
+                                    const TextStyle(fontSize: 12),
+                                  ),
                                 ),
+                                segments: const [
+                                  ButtonSegment(
+                                    value: false,
+                                    label: Text('일정순'),
+                                  ),
+                                  ButtonSegment(
+                                    value: true,
+                                    label: Text('캘린더'),
+                                  ),
+                                ],
+                                selected: {_showCalendar},
+                                onSelectionChanged: (s) =>
+                                    setState(() => _showCalendar = s.first),
                               ),
                             ],
                           ),
                         ),
                         const Divider(height: 1),
+                        if (_showCalendar) ...[
+                          TableCalendar<Object>(
+                            firstDay: DateTime(2026, 1, 1),
+                            lastDay: DateTime(2027, 12, 31),
+                            focusedDay: _focusedDay,
+                            selectedDayPredicate: (d) =>
+                                isSameDay(d, _selectedDay),
+                            eventLoader: (day) {
+                              final resEvents = reservations.where(
+                                (r) => isSameDay(r.startDate, day),
+                              );
+                              final tempEvents = tempUses.where(
+                                (t) => isSameDay(t.date, day),
+                              );
+                              return [...resEvents, ...tempEvents];
+                            },
+                            onDaySelected: (sel, foc) {
+                              setState(() {
+                                _selectedDay = sel;
+                                _focusedDay = foc;
+                              });
+                              final dayRes = reservations.where(
+                                (r) => isSameDay(r.startDate, sel),
+                              );
+                              if (dayRes.isNotEmpty) {
+                                ref
+                                    .read(
+                                        selectedReservationIdProvider.notifier)
+                                    .select(dayRes.first.id);
+                              } else if (role != UserRole.general) {
+                                final iso =
+                                    '${sel.year}-${sel.month.toString().padLeft(2, '0')}-${sel.day.toString().padLeft(2, '0')}';
+                                context.go('/reservations/new?date=$iso');
+                              }
+                            },
+                            calendarStyle: const CalendarStyle(
+                              selectedDecoration: BoxDecoration(
+                                color: AppColors.primaryStrong,
+                                shape: BoxShape.circle,
+                              ),
+                              todayDecoration: BoxDecoration(
+                                color: AppColors.secondaryContainer,
+                                shape: BoxShape.circle,
+                              ),
+                              markerDecoration: BoxDecoration(
+                                color: AppColors.primaryStrong,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            headerStyle: const HeaderStyle(
+                              formatButtonVisible: false,
+                              titleCentered: true,
+                            ),
+                          ),
+                          const Divider(height: 1),
+                        ],
                         Expanded(
                           child: ListView.separated(
                             itemCount: reservations.length,

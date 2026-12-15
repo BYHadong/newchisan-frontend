@@ -104,10 +104,9 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  width: isSplit ? 430 : null,
-                  child: Expanded(
-                    child: Container(
+                Expanded(
+                  flex: isSplit ? 4 : 1,
+                  child: Container(
                       decoration: BoxDecoration(
                         color: AppColors.surfaceLowest,
                         borderRadius: BorderRadius.circular(24),
@@ -302,10 +301,10 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
                       ),
                     ),
                   ),
-                ),
                 if (isSplit && selected != null) ...[
                   const SizedBox(width: 24),
                   Expanded(
+                    flex: 6,
                     child: _GoodsDetailCard(item: selected),
                   ),
                 ],

@@ -1,6 +1,56 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/models.dart';
 
+class CurrentUserNotifier extends Notifier<AppUser> {
+  @override
+  AppUser build() => const AppUser(
+        id: 'm-1',
+        name: '최하늘',
+        email: 'haneul@example.com',
+        role: UserRole.membership,
+      );
+
+  void login({required String email}) {
+    final members = ref.read(membersProvider);
+    final matched = members.where(
+      (m) => m.email.toLowerCase() == email.trim().toLowerCase(),
+    );
+    if (matched.isNotEmpty) {
+      final m = matched.first;
+      state = AppUser(id: m.id, name: m.name, email: m.email, role: m.role);
+      ref.read(roleProvider.notifier).setRole(m.role);
+    } else {
+      final name = email.split('@').first;
+      state = AppUser(
+        id: 'u-${DateTime.now().millisecondsSinceEpoch}',
+        name: name.isEmpty ? '회원' : name,
+        email: email.trim(),
+        role: UserRole.general,
+      );
+      ref.read(roleProvider.notifier).setRole(UserRole.general);
+    }
+  }
+
+  void signup({required String name, required String email}) {
+    ref.read(membersProvider.notifier).addMember(name: name, email: email);
+    state = AppUser(
+      id: 'u-${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      email: email,
+      role: UserRole.general,
+    );
+    ref.read(roleProvider.notifier).setRole(UserRole.general);
+  }
+
+  void logout() {
+    state = const AppUser.guest();
+    ref.read(roleProvider.notifier).setRole(UserRole.general);
+  }
+}
+
+final currentUserProvider =
+    NotifierProvider<CurrentUserNotifier, AppUser>(CurrentUserNotifier.new);
+
 class RoleNotifier extends Notifier<UserRole> {
   @override
   UserRole build() => UserRole.membership;

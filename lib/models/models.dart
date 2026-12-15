@@ -32,6 +32,23 @@ class Participant {
   final String? invitedBy;
 
   bool get isGuest => role == ParticipantRole.guest;
+
+  factory Participant.fromJson(Map<String, dynamic> json) {
+    final typeStr = (json['participant_type'] ?? 'MEMBER').toString();
+    final role = typeStr == 'GUEST'
+        ? ParticipantRole.guest
+        : (json['is_membership'] == true
+            ? ParticipantRole.membership
+            : ParticipantRole.general);
+    return Participant(
+      id: (json['id'] ?? '').toString(),
+      name: (json['guest_nickname'] ?? json['user_nickname'] ?? json['name'] ?? '')
+          .toString(),
+      role: role,
+      isHost: json['is_host'] == true,
+      invitedBy: json['invited_by_name']?.toString(),
+    );
+  }
 }
 
 class Reservation {
@@ -96,6 +113,30 @@ class Reservation {
       inviteToken: inviteToken ?? this.inviteToken,
     );
   }
+
+  factory Reservation.fromJson(Map<String, dynamic> json) {
+    final start = DateTime.tryParse(json['start_at']?.toString() ?? '') ??
+        DateTime(2026, 11, 14, 14, 0);
+    return Reservation(
+      id: (json['id'] ?? '').toString(),
+      dateLabel: (json['date_label'] ?? '').toString(),
+      fullDateTimeLabel: (json['full_date_time_label'] ?? '').toString(),
+      startDate: start,
+      title: (json['title'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      notice: (json['notice'] ?? '').toString(),
+      hostName: (json['host_name'] ?? '').toString(),
+      maxParticipants: (json['max_participants'] as num?)?.toInt() ?? 10,
+      status: (json['status'] ?? '모집 중').toString(),
+      imageAsset:
+          (json['image_asset'] ?? 'assets/images/event_book.png').toString(),
+      participants: (json['participants'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(Participant.fromJson)
+          .toList(),
+      inviteToken: (json['invite_token'] ?? '').toString(),
+    );
+  }
 }
 
 class GoodsItem {
@@ -145,6 +186,25 @@ class GoodsItem {
       isReceived: isReceived ?? this.isReceived,
     );
   }
+
+  factory GoodsItem.fromJson(Map<String, dynamic> json) {
+    return GoodsItem(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? '').toString(),
+      meetingTag: (json['meeting_tag'] ?? '').toString(),
+      giver: (json['giver'] ?? '').toString(),
+      givenDate: (json['given_date'] ?? '').toString(),
+      receiver: (json['receiver'] ?? '').toString(),
+      receivedDate: (json['received_date'] ?? '미수령').toString(),
+      description: (json['description'] ?? '').toString(),
+      photoAssets: (json['photo_assets'] as List<dynamic>? ??
+              const ['assets/images/event_book.png'])
+          .map((e) => e.toString())
+          .toList(),
+      verificationPhotoAsset: json['verification_photo_asset']?.toString(),
+      isReceived: json['is_received'] == true,
+    );
+  }
 }
 
 class TempUseItem {
@@ -169,6 +229,22 @@ class TempUseItem {
   final String requester;
   final String createdAt;
   final bool isCompleted;
+
+  factory TempUseItem.fromJson(Map<String, dynamic> json) {
+    final dt = DateTime.tryParse(json['date']?.toString() ?? '') ??
+        DateTime(2026, 11, 20);
+    return TempUseItem(
+      id: (json['id'] ?? '').toString(),
+      date: dt,
+      dateLabel: (json['date_label'] ?? '').toString(),
+      fullDateLabel: (json['full_date_label'] ?? '').toString(),
+      purpose: (json['purpose'] ?? '').toString(),
+      detailPurpose: (json['detail_purpose'] ?? '').toString(),
+      requester: (json['requester'] ?? '').toString(),
+      createdAt: (json['created_at'] ?? '').toString(),
+      isCompleted: json['is_completed'] == true,
+    );
+  }
 }
 
 class MemberRecord {
@@ -192,6 +268,21 @@ class MemberRecord {
       role: role ?? this.role,
     );
   }
+
+  factory MemberRecord.fromJson(Map<String, dynamic> json) {
+    final roleStr = (json['role'] ?? 'GENERAL').toString().toUpperCase();
+    final role = switch (roleStr) {
+      'ADMIN' => UserRole.admin,
+      'MEMBERSHIP' => UserRole.membership,
+      _ => UserRole.general,
+    };
+    return MemberRecord(
+      id: (json['id'] ?? '').toString(),
+      name: (json['nickname'] ?? json['name'] ?? '').toString(),
+      email: (json['email'] ?? '').toString(),
+      role: role,
+    );
+  }
 }
 
 const kEventPhotoPresets = <({String label, String asset})>[
@@ -202,3 +293,65 @@ const kEventPhotoPresets = <({String label, String asset})>[
   (label: '영화', asset: 'assets/images/event_movie.png'),
   (label: '사진 산책', asset: 'assets/images/event_photo.png'),
 ];
+
+class AppUser {
+  const AppUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+    this.isLoggedIn = true,
+  });
+
+  const AppUser.guest()
+      : id = '',
+        name = '게스트',
+        email = '',
+        role = UserRole.general,
+        isLoggedIn = false;
+
+  final String id;
+  final String name;
+  final String email;
+  final UserRole role;
+  final bool isLoggedIn;
+
+  AppUser copyWith({
+    String? id,
+    String? name,
+    String? email,
+    UserRole? role,
+    bool? isLoggedIn,
+  }) {
+    return AppUser(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      role: role ?? this.role,
+      isLoggedIn: isLoggedIn ?? this.isLoggedIn,
+    );
+  }
+
+  factory AppUser.fromJson(Map<String, dynamic> json) {
+    final roleStr = (json['role'] ?? 'GENERAL').toString().toUpperCase();
+    final role = switch (roleStr) {
+      'ADMIN' => UserRole.admin,
+      'MEMBERSHIP' => UserRole.membership,
+      _ => UserRole.general,
+    };
+    return AppUser(
+      id: (json['id'] ?? '').toString(),
+      name: (json['nickname'] ?? json['name'] ?? '').toString(),
+      email: (json['email'] ?? '').toString(),
+      role: role,
+      isLoggedIn: true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'nickname': name,
+        'email': email,
+        'role': role.name.toUpperCase(),
+      };
+}
