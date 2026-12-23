@@ -194,8 +194,18 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
                           const Divider(height: 1),
                           const SizedBox(height: 10),
                           Expanded(
-                            child: ListView.separated(
-                              itemCount: filtered.length,
+                            child: filtered.isEmpty
+                                ? const Center(
+                                    child: Text(
+                                      '등록된 굿즈 기록이 없습니다.',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    itemCount: filtered.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(height: 10),
                               itemBuilder: (context, index) {

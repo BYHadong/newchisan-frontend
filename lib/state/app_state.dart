@@ -218,7 +218,9 @@ final selectedReservationIdProvider =
 
 class ReservationsNotifier extends Notifier<List<Reservation>> {
   @override
-  List<Reservation> build() => [
+  List<Reservation> build() {
+    if (ApiConfig.requireAuthOnStart) return const [];
+    return [
         Reservation(
           id: 'res-1',
           dateLabel: '11월 14일 (토)  ·  14:00',
@@ -394,6 +396,7 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
           ],
         ),
       ];
+  }
 
   String createReservation({
     required String title,
@@ -530,7 +533,7 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
       final items = await ref
           .read(reservationRepositoryProvider)
           .fetchReservations(year: year, month: month);
-      if (items != null && items.isNotEmpty) {
+      if (items != null) {
         state = items;
       }
     } catch (_) {}
@@ -729,23 +732,26 @@ final reservationsProvider =
 
 class GoodsNotifier extends Notifier<List<GoodsItem>> {
   @override
-  List<GoodsItem> build() => const [
-        GoodsItem(
-          id: 'g-1',
-          name: '독서 모임 나눔 도서',
-          meetingTag: '가을 독서 모임 · 파티룸',
-          giver: '김서윤',
-          givenDate: '2026.11.14',
-          receiver: '박지호',
-          receivedDate: '미수령',
-          description: '모임에서 함께 읽은 책을 나눔해요. 사진에서 책 상태를 확인해 주세요.',
-          photoAssets: [
-            'assets/images/event_book.png',
-            'assets/images/event_study.png',
-          ],
-          isReceived: false,
-        ),
-      ];
+  List<GoodsItem> build() {
+    if (ApiConfig.requireAuthOnStart) return const [];
+    return const [
+      GoodsItem(
+        id: 'g-1',
+        name: '독서 모임 나눔 도서',
+        meetingTag: '가을 독서 모임 · 파티룸',
+        giver: '김서윤',
+        givenDate: '2026.11.14',
+        receiver: '박지호',
+        receivedDate: '미수령',
+        description: '모임에서 함께 읽은 책을 나눔해요. 사진에서 책 상태를 확인해 주세요.',
+        photoAssets: [
+          'assets/images/event_book.png',
+          'assets/images/event_study.png',
+        ],
+        isReceived: false,
+      ),
+    ];
+  }
 
   void addGoods({
     required String name,
@@ -874,7 +880,9 @@ final goodsProvider = NotifierProvider<GoodsNotifier, List<GoodsItem>>(
 
 class TempUsesNotifier extends Notifier<List<TempUseItem>> {
   @override
-  List<TempUseItem> build() => [
+  List<TempUseItem> build() {
+    if (ApiConfig.requireAuthOnStart) return const [];
+    return [
         TempUseItem(
           id: 't-1',
           date: DateTime(2026, 11, 20),
@@ -909,6 +917,7 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
           isCompleted: true,
         ),
       ];
+  }
 
   String addTempUse({
     required DateTime date,
@@ -985,26 +994,29 @@ final tempUsesProvider = NotifierProvider<TempUsesNotifier, List<TempUseItem>>(
 
 class MembersNotifier extends Notifier<List<MemberRecord>> {
   @override
-  List<MemberRecord> build() => const [
-        MemberRecord(
-          id: 'm-1',
-          name: '최하늘',
-          email: 'haneul@example.com',
-          role: UserRole.membership,
-        ),
-        MemberRecord(
-          id: 'm-2',
-          name: '박지호',
-          email: 'jiho@example.com',
-          role: UserRole.general,
-        ),
-        MemberRecord(
-          id: 'm-3',
-          name: '윤지민',
-          email: 'jimin@example.com',
-          role: UserRole.admin,
-        ),
-      ];
+  List<MemberRecord> build() {
+    if (ApiConfig.requireAuthOnStart) return const [];
+    return const [
+      MemberRecord(
+        id: 'm-1',
+        name: '최하늘',
+        email: 'haneul@example.com',
+        role: UserRole.membership,
+      ),
+      MemberRecord(
+        id: 'm-2',
+        name: '박지호',
+        email: 'jiho@example.com',
+        role: UserRole.general,
+      ),
+      MemberRecord(
+        id: 'm-3',
+        name: '윤지민',
+        email: 'jimin@example.com',
+        role: UserRole.admin,
+      ),
+    ];
+  }
 
   void toggleMembership(String id) {
     state = [
@@ -1024,7 +1036,7 @@ class MembersNotifier extends Notifier<List<MemberRecord>> {
     try {
       final items =
           await ref.read(adminRepositoryProvider).fetchMembers(search: search);
-      if (items != null && items.isNotEmpty) {
+      if (items != null) {
         state = items;
       }
     } catch (_) {}

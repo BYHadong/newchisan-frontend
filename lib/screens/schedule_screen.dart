@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
+import '../core/api_client.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -17,8 +18,10 @@ class ScheduleScreen extends ConsumerStatefulWidget {
 
 class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   bool _showCalendar = false;
-  DateTime _focusedDay = DateTime(2026, 11, 14);
-  DateTime _selectedDay = DateTime(2026, 11, 14);
+  DateTime _focusedDay =
+      ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 14);
+  DateTime _selectedDay =
+      ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 14);
 
   @override
   void initState() {
@@ -203,8 +206,18 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                           const Divider(height: 1),
                         ],
                         Expanded(
-                          child: ListView.separated(
-                            itemCount: reservations.length,
+                          child: reservations.isEmpty
+                              ? const Center(
+                                  child: Text(
+                                    '등록된 일정이 없습니다.',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: AppColors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                )
+                              : ListView.separated(
+                                  itemCount: reservations.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1),
                             itemBuilder: (context, index) {

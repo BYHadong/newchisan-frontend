@@ -31,7 +31,8 @@ class _ReservationCreateScreenState
   final _titleController = TextEditingController();
   final _descController = TextEditingController();
   final _noticeController = TextEditingController();
-  DateTime _selectedDate = DateTime(2026, 11, 14);
+  DateTime _selectedDate =
+      ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 14);
   TimeOfDay _startTime = const TimeOfDay(hour: 14, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 16, minute: 0);
   String _selectedAsset = kEventPhotoPresets.first.asset;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/api_client.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 
@@ -126,6 +127,19 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                     ),
                     const SizedBox(height: 12),
                     const Divider(height: 1),
+                    if (items.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 32),
+                        child: Center(
+                          child: Text(
+                            '등록된 임시 사용 내역이 없습니다.',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: AppColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
                     ...List.generate(items.length, (idx) {
                       final item = items[idx];
                       return Column(
@@ -226,7 +240,8 @@ class TempUseCreateScreen extends ConsumerStatefulWidget {
 }
 
 class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
-  DateTime _selectedDate = DateTime(2026, 11, 20);
+  DateTime _selectedDate =
+      ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 20);
   final _purposeCtrl = TextEditingController();
 
   @override

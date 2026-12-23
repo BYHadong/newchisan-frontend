@@ -124,124 +124,169 @@ class MyPageScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+                    child: Builder(
+                      builder: (context) {
+                        final myHosted = reservations
+                            .where((r) =>
+                                (user.id.isNotEmpty && r.hostId == user.id) ||
+                                r.hostName == user.name)
+                            .toList();
+                        return Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  '내가 만든 예약',
-                                  style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w700),
-                                ),
-                                const Spacer(),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.secondaryContainer,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text(
-                                    '2개',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
+                                Row(
+                                  children: [
+                                    const Text(
+                                      '내가 만든 예약',
+                                      style: TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w700),
                                     ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            ...reservations.skip(3).take(2).map(
-                                  (r) => ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: ClipRRect(
-                                      borderRadius: BorderRadius.circular(10),
-                                      child: AppImage(
-                                        source: r.imageAsset,
-                                        width: 48,
-                                        height: 48,
-                                        fit: BoxFit.cover,
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.secondaryContainer,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '${myHosted.length}개',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
-                                    title: Text(r.title,
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.w700)),
-                                    subtitle: Text(r.dateLabel),
-                                    trailing: const Icon(Icons.chevron_right),
-                                    onTap: () =>
-                                        context.go('/reservations/${r.id}'),
-                                  ),
+                                  ],
                                 ),
-                          ],
-                        ),
-                      ),
+                                const SizedBox(height: 12),
+                                if (myHosted.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 12),
+                                    child: Text(
+                                      '아직 만든 예약이 없어요.',
+                                      style: TextStyle(
+                                          color: AppColors.onSurfaceVariant),
+                                    ),
+                                  )
+                                else
+                                  ...myHosted.map(
+                                    (r) => ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: AppImage(
+                                          source: r.imageAsset,
+                                          width: 48,
+                                          height: 48,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                      title: Text(r.title,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w700)),
+                                      subtitle: Text(r.dateLabel),
+                                      trailing:
+                                          const Icon(Icons.chevron_right),
+                                      onTap: () =>
+                                          context.go('/reservations/${r.id}'),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                   SizedBox(width: isWide ? 20 : 0, height: isWide ? 0 : 16),
                   Flexible(
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+                    child: Builder(
+                      builder: (context) {
+                        final myJoined = reservations
+                            .where((r) =>
+                                !((user.id.isNotEmpty && r.hostId == user.id) ||
+                                    r.hostName == user.name) &&
+                                r.participants.any((p) =>
+                                    !p.isGuest &&
+                                    ((user.id.isNotEmpty &&
+                                            p.userId == user.id) ||
+                                        p.name == user.name)))
+                            .toList();
+                        return Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  '참가 신청한 예약',
-                                  style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w700),
-                                ),
-                                const Spacer(),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.secondaryContainer,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text(
-                                    '2개',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
+                                Row(
+                                  children: [
+                                    const Text(
+                                      '참가 신청한 예약',
+                                      style: TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w700),
                                     ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            ...reservations.skip(1).take(2).map(
-                                  (r) => ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: ClipRRect(
-                                      borderRadius: BorderRadius.circular(10),
-                                      child: AppImage(
-                                        source: r.imageAsset,
-                                        width: 48,
-                                        height: 48,
-                                        fit: BoxFit.cover,
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.secondaryContainer,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '${myJoined.length}개',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
-                                    title: Text(r.title,
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.w700)),
-                                    subtitle: Text(r.dateLabel),
-                                    trailing: const Icon(Icons.chevron_right),
-                                    onTap: () =>
-                                        context.go('/reservations/${r.id}'),
-                                  ),
+                                  ],
                                 ),
-                          ],
-                        ),
-                      ),
+                                const SizedBox(height: 12),
+                                if (myJoined.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 12),
+                                    child: Text(
+                                      '아직 참가 신청한 예약이 없어요.',
+                                      style: TextStyle(
+                                          color: AppColors.onSurfaceVariant),
+                                    ),
+                                  )
+                                else
+                                  ...myJoined.map(
+                                    (r) => ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: AppImage(
+                                          source: r.imageAsset,
+                                          width: 48,
+                                          height: 48,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                      title: Text(r.title,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w700)),
+                                      subtitle: Text(r.dateLabel),
+                                      trailing:
+                                          const Icon(Icons.chevron_right),
+                                      onTap: () =>
+                                          context.go('/reservations/${r.id}'),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
