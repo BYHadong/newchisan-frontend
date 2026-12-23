@@ -17,6 +17,16 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   final _searchCtrl = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) {
+        ref.read(membersProvider.notifier).refreshFromApi();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
@@ -238,7 +248,9 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                   const SizedBox(width: 8),
                   TextButton(
                     onPressed: () {
-                      ref.read(membersProvider.notifier).toggleMembership(m.id);
+                      ref
+                          .read(membersProvider.notifier)
+                          .toggleMembershipAsync(m.id);
                     },
                     child: Text(
                       m.role == UserRole.membership ? '멤버십 해제' : '멤버십 부여',
@@ -287,7 +299,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                   onPressed: () {
                     ref
                         .read(reservationsProvider.notifier)
-                        .deleteReservation(r.id);
+                        .deleteReservationAsync(r.id);
                   },
                 ),
               ],

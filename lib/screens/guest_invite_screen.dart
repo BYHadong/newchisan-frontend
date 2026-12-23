@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_image.dart';
 
 class GuestInviteScreen extends ConsumerStatefulWidget {
   const GuestInviteScreen({super.key, required this.token});
@@ -17,6 +19,22 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
   final _nicknameController = TextEditingController();
   bool _submitted = false;
   String _submittedName = '';
+  Reservation? _fetchedReservation;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() async {
+      try {
+        final details = await ref
+            .read(reservationRepositoryProvider)
+            .fetchInviteByToken(widget.token);
+        if (details != null && mounted) {
+          setState(() => _fetchedReservation = details.reservation);
+        }
+      } catch (_) {}
+    });
+  }
 
   @override
   void dispose() {
@@ -28,9 +46,10 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
   Widget build(BuildContext context) {
     final reservations = ref.watch(reservationsProvider);
     final matched = reservations.where((r) => r.inviteToken == widget.token);
-    final reservation = matched.isNotEmpty
-        ? matched.first
-        : (reservations.isNotEmpty ? reservations.first : null);
+    final reservation = _fetchedReservation ??
+        (matched.isNotEmpty
+            ? matched.first
+            : (reservations.isNotEmpty ? reservations.first : null));
     final isWide = MediaQuery.sizeOf(context).width >= 900;
 
     return Scaffold(
@@ -146,8 +165,8 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                                         ClipRRect(
                                           borderRadius:
                                               BorderRadius.circular(12),
-                                          child: Image.asset(
-                                            reservation.imageAsset,
+                                          child: AppImage(
+                                            source: reservation.imageAsset,
                                             width: 68,
                                             height: 68,
                                             fit: BoxFit.cover,
@@ -287,8 +306,8 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                                             ClipRRect(
                                               borderRadius:
                                                   BorderRadius.circular(12),
-                                              child: Image.asset(
-                                                reservation.imageAsset,
+                                              child: AppImage(
+                                                source: reservation.imageAsset,
                                                 width: 78,
                                                 height: 78,
                                                 fit: BoxFit.cover,
@@ -385,19 +404,18 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                                       ),
                                       const SizedBox(height: 18),
                                       FilledButton(
-                                        onPressed: () {
+                                        onPressed: () async {
                                           final nick =
                                               _nicknameController.text.trim();
                                           if (nick.isEmpty) return;
-                                          if (reservation != null) {
-                                            ref
-                                                .read(reservationsProvider
-                                                    .notifier)
-                                                .addGuest(
-                                                  reservation.inviteToken,
-                                                  nick,
-                                                );
-                                          }
+                                          await ref
+                                              .read(reservationsProvider
+                                                  .notifier)
+                                              .joinAsGuestAsync(
+                                                token: widget.token,
+                                                nickname: nick,
+                                              );
+                                          if (!mounted) return;
                                           setState(() {
                                             _submitted = true;
                                             _submittedName = nick;

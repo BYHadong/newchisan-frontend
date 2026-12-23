@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import '../core/api_client.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_image.dart';
 
 class ReservationCreateScreen extends ConsumerStatefulWidget {
   const ReservationCreateScreen({
@@ -31,6 +36,8 @@ class _ReservationCreateScreenState
   TimeOfDay _endTime = const TimeOfDay(hour: 16, minute: 0);
   String _selectedAsset = kEventPhotoPresets.first.asset;
   bool _initialized = false;
+  bool _isUploading = false;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -65,6 +72,38 @@ class _ReservationCreateScreenState
 
   String _formatTime(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickAndUploadPhoto() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.gallery);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() => _isUploading = true);
+      String? url;
+      try {
+        url = await ref.read(uploadRepositoryProvider).uploadImage(
+              bytes: bytes,
+              filename: picked.name,
+            );
+      } catch (_) {}
+      final resolved = url ?? 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      if (mounted) {
+        setState(() {
+          _selectedAsset = resolved;
+          _isUploading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isUploading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('사진을 불러오지 못했습니다.')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,8 +146,6 @@ class _ReservationCreateScreenState
       );
     }
 
-    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-    final wd = weekdays[_selectedDate.weekday - 1];
     final dateText =
         '${_selectedDate.year}년 ${_selectedDate.month}월 ${_selectedDate.day}일';
 
@@ -229,11 +266,82 @@ class _ReservationCreateScreenState
                                 height: 72,
                                 child: ListView.separated(
                                   scrollDirection: Axis.horizontal,
-                                  itemCount: kEventPhotoPresets.length,
+                                  itemCount: kEventPhotoPresets.length + 1,
                                   separatorBuilder: (_, _) =>
                                       const SizedBox(width: 8),
                                   itemBuilder: (context, idx) {
-                                    final preset = kEventPhotoPresets[idx];
+                                    if (idx == 0) {
+                                      final isCustom = !kEventPhotoPresets.any(
+                                        (p) => p.asset == _selectedAsset,
+                                      );
+                                      return InkWell(
+                                        onTap: _isUploading
+                                            ? null
+                                            : _pickAndUploadPhoto,
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: Container(
+                                          width: 88,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.surfaceContainer,
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                            border: Border.all(
+                                              color: isCustom
+                                                  ? AppColors.primaryStrong
+                                                  : AppColors.outlineVariant,
+                                              width: isCustom ? 2.5 : 1,
+                                            ),
+                                          ),
+                                          child: _isUploading
+                                              ? const Center(
+                                                  child: SizedBox(
+                                                    width: 22,
+                                                    height: 22,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                                  ),
+                                                )
+                                              : isCustom
+                                                  ? ClipRRect(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              10),
+                                                      child: AppImage(
+                                                        source: _selectedAsset,
+                                                        fit: BoxFit.cover,
+                                                      ),
+                                                    )
+                                                  : const Column(
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .center,
+                                                      children: [
+                                                        Icon(
+                                                          Icons
+                                                              .add_photo_alternate_outlined,
+                                                          size: 22,
+                                                          color: AppColors
+                                                              .primaryStrong,
+                                                        ),
+                                                        SizedBox(height: 4),
+                                                        Text(
+                                                          '사진 업로드',
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: AppColors
+                                                                .primaryStrong,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                        ),
+                                      );
+                                    }
+                                    final preset = kEventPhotoPresets[idx - 1];
                                     final selected =
                                         _selectedAsset == preset.asset;
                                     return InkWell(
@@ -255,8 +363,8 @@ class _ReservationCreateScreenState
                                         child: ClipRRect(
                                           borderRadius:
                                               BorderRadius.circular(10),
-                                          child: Image.asset(
-                                            preset.asset,
+                                          child: AppImage(
+                                            source: preset.asset,
                                             fit: BoxFit.cover,
                                           ),
                                         ),
@@ -351,68 +459,113 @@ class _ReservationCreateScreenState
                                   ),
                                   const SizedBox(width: 10),
                                   FilledButton(
-                                    onPressed: () {
-                                      if (!_formKey.currentState!.validate()) {
-                                        return;
-                                      }
-                                      final startStr = _formatTime(_startTime);
-                                      final endStr = _formatTime(_endTime);
-                                      final dateLabel =
-                                          '${_selectedDate.month}월 ${_selectedDate.day}일 ($wd)  ·  $startStr';
-                                      final fullLabel =
-                                          '${_selectedDate.year}년 ${_selectedDate.month}월 ${_selectedDate.day}일 ($wd)  ·  $startStr–$endStr';
-                                      final desc =
-                                          _descController.text.trim().isEmpty
-                                              ? '함께 즐거운 시간 보내요.'
-                                              : _descController.text.trim();
-                                      final notice =
-                                          _noticeController.text.trim().isEmpty
-                                              ? '모임 시작 10분 전부터 입장할 수 있어요.'
-                                              : _noticeController.text.trim();
+                                    onPressed: (_isSubmitting || _isUploading)
+                                        ? null
+                                        : () async {
+                                            if (!_formKey.currentState!
+                                                .validate()) {
+                                              return;
+                                            }
+                                            final startAt = DateTime(
+                                              _selectedDate.year,
+                                              _selectedDate.month,
+                                              _selectedDate.day,
+                                              _startTime.hour,
+                                              _startTime.minute,
+                                            );
+                                            final endAt = DateTime(
+                                              _selectedDate.year,
+                                              _selectedDate.month,
+                                              _selectedDate.day,
+                                              _endTime.hour,
+                                              _endTime.minute,
+                                            );
+                                            final desc = _descController.text
+                                                    .trim()
+                                                    .isEmpty
+                                                ? '함께 즐거운 시간 보내요.'
+                                                : _descController.text.trim();
+                                            final notice = _noticeController
+                                                    .text
+                                                    .trim()
+                                                    .isEmpty
+                                                ? '모임 시작 10분 전부터 입장할 수 있어요.'
+                                                : _noticeController.text.trim();
 
-                                      if (widget.editId != null) {
-                                        ref
-                                            .read(reservationsProvider.notifier)
-                                            .updateReservation(
-                                              id: widget.editId!,
-                                              title:
-                                                  _titleController.text.trim(),
-                                              dateLabel: dateLabel,
-                                              fullDateTimeLabel: fullLabel,
-                                              startDate: _selectedDate,
-                                              description: desc,
-                                              notice: notice,
-                                              imageAsset: _selectedAsset,
-                                            );
-                                      } else {
-                                        final newId = ref
-                                            .read(reservationsProvider.notifier)
-                                            .createReservation(
-                                              title:
-                                                  _titleController.text.trim(),
-                                              dateLabel: dateLabel,
-                                              fullDateTimeLabel: fullLabel,
-                                              startDate: _selectedDate,
-                                              description: desc,
-                                              notice: notice,
-                                              imageAsset: _selectedAsset,
-                                              maxParticipants: 10,
-                                              hostName: ref
-                                                  .read(currentUserProvider)
-                                                  .name,
-                                              hostRole:
-                                                  ParticipantRole.membership,
-                                            );
-                                        ref
-                                            .read(selectedReservationIdProvider
-                                                .notifier)
-                                            .select(newId);
-                                      }
-                                      context.go('/');
-                                    },
-                                    child: Text(widget.editId != null
-                                        ? '수정 저장'
-                                        : '예약 만들기'),
+                                            setState(
+                                                () => _isSubmitting = true);
+                                            try {
+                                              if (widget.editId != null) {
+                                                await ref
+                                                    .read(reservationsProvider
+                                                        .notifier)
+                                                    .updateReservationAsync(
+                                                      id: widget.editId!,
+                                                      startDate: startAt,
+                                                      endDate: endAt,
+                                                      title: _titleController
+                                                          .text
+                                                          .trim(),
+                                                      description: desc,
+                                                      notice: notice,
+                                                      imageAsset:
+                                                          _selectedAsset,
+                                                    );
+                                              } else {
+                                                final newId = await ref
+                                                    .read(reservationsProvider
+                                                        .notifier)
+                                                    .createReservationAsync(
+                                                      startDate: startAt,
+                                                      endDate: endAt,
+                                                      title: _titleController
+                                                          .text
+                                                          .trim(),
+                                                      description: desc,
+                                                      notice: notice,
+                                                      imageAsset:
+                                                          _selectedAsset,
+                                                      maxParticipants: 10,
+                                                      hostName: ref
+                                                          .read(
+                                                              currentUserProvider)
+                                                          .name,
+                                                    );
+                                                ref
+                                                    .read(
+                                                        selectedReservationIdProvider
+                                                            .notifier)
+                                                    .select(newId);
+                                              }
+                                              if (context.mounted) {
+                                                context.go('/');
+                                              }
+                                            } on ApiException catch (e) {
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  SnackBar(
+                                                      content: Text(e.message)),
+                                                );
+                                              }
+                                            } finally {
+                                              if (mounted) {
+                                                setState(() =>
+                                                    _isSubmitting = false);
+                                              }
+                                            }
+                                          },
+                                    child: _isSubmitting
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : Text(widget.editId != null
+                                            ? '수정 저장'
+                                            : '예약 만들기'),
                                   ),
                                 ],
                               ),

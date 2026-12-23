@@ -1,9 +1,31 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/api_client.dart';
 import '../models/models.dart';
 import '../repositories/app_repositories.dart';
 
-final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
+final initialSessionProvider =
+    Provider<({AppUser? user, String? access, String? refresh})>(
+  (_) => (user: null, access: null, refresh: null),
+);
+
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final client = ApiClient();
+  final session = ref.watch(initialSessionProvider);
+  if (session.access != null && session.access!.isNotEmpty) {
+    client.setTokens(
+      accessToken: session.access,
+      refreshToken: session.refresh,
+    );
+  }
+  return client;
+});
+
+final uploadRepositoryProvider = Provider<UploadRepository>(
+  (ref) => UploadRepository(ref.watch(apiClientProvider)),
+);
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(ref.watch(apiClientProvider)),
@@ -27,12 +49,45 @@ final adminRepositoryProvider = Provider<AdminRepository>(
 
 class CurrentUserNotifier extends Notifier<AppUser> {
   @override
-  AppUser build() => const AppUser(
-        id: 'm-1',
-        name: '최하늘',
-        email: 'haneul@example.com',
-        role: UserRole.membership,
-      );
+  AppUser build() {
+    final session = ref.watch(initialSessionProvider);
+    if (session.user != null) {
+      return session.user!;
+    }
+    if (ApiConfig.requireAuthOnStart) {
+      return const AppUser.guest();
+    }
+    return const AppUser(
+      id: 'm-1',
+      name: '최하늘',
+      email: 'haneul@example.com',
+      role: UserRole.membership,
+    );
+  }
+
+  Future<void> _persistSession(AppUser user) async {
+    if (!ApiConfig.requireAuthOnStart) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final client = ref.read(apiClientProvider);
+      if (client.accessToken != null) {
+        await prefs.setString('auth_access_token', client.accessToken!);
+      }
+      if (client.refreshToken != null) {
+        await prefs.setString('auth_refresh_token', client.refreshToken!);
+      }
+      await prefs.setString('auth_user_json', jsonEncode(user.toJson()));
+    } catch (_) {}
+  }
+
+  Future<void> _clearSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('auth_access_token');
+      await prefs.remove('auth_refresh_token');
+      await prefs.remove('auth_user_json');
+    } catch (_) {}
+  }
 
   void login({required String email}) {
     final members = ref.read(membersProvider);
@@ -68,6 +123,7 @@ class CurrentUserNotifier extends Notifier<AppUser> {
 
   void logout() {
     ref.read(authRepositoryProvider).logout();
+    _clearSession();
     state = const AppUser.guest();
     ref.read(roleProvider.notifier).setRole(UserRole.general);
   }
@@ -84,13 +140,17 @@ class CurrentUserNotifier extends Notifier<AppUser> {
       if (user != null) {
         state = user;
         ref.read(roleProvider.notifier).setRole(user.role);
+        await _persistSession(user);
         return;
       }
     } on ApiException catch (e) {
-      if (e.statusCode != null && e.statusCode! >= 400 && e.statusCode! < 500) {
+      if (ApiConfig.requireAuthOnStart ||
+          (e.statusCode != null && e.statusCode! >= 400 && e.statusCode! < 500)) {
         rethrow;
       }
-    } catch (_) {}
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    }
     login(email: email);
   }
 
@@ -108,13 +168,17 @@ class CurrentUserNotifier extends Notifier<AppUser> {
       if (user != null) {
         state = user;
         ref.read(roleProvider.notifier).setRole(user.role);
+        await _persistSession(user);
         return;
       }
     } on ApiException catch (e) {
-      if (e.statusCode != null && e.statusCode! >= 400 && e.statusCode! < 500) {
+      if (ApiConfig.requireAuthOnStart ||
+          (e.statusCode != null && e.statusCode! >= 400 && e.statusCode! < 500)) {
         rethrow;
       }
-    } catch (_) {}
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    }
     signup(name: name, email: email);
   }
 }
@@ -124,7 +188,16 @@ final currentUserProvider =
 
 class RoleNotifier extends Notifier<UserRole> {
   @override
-  UserRole build() => UserRole.membership;
+  UserRole build() {
+    final session = ref.watch(initialSessionProvider);
+    if (session.user != null) {
+      return session.user!.role;
+    }
+    if (ApiConfig.requireAuthOnStart) {
+      return UserRole.general;
+    }
+    return UserRole.membership;
+  }
 
   void setRole(UserRole role) => state = role;
 }
@@ -488,7 +561,10 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
         return created.id;
       }
     } on ApiException catch (e) {
-      if (e.statusCode == 400 && e.message.isNotEmpty) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
         rethrow;
       }
     } catch (_) {}
@@ -504,6 +580,56 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
       hostName: hostName,
       hostRole: ParticipantRole.membership,
       maxParticipants: maxParticipants,
+      imageAsset: imageAsset,
+    );
+  }
+
+  Future<void> updateReservationAsync({
+    required String id,
+    required DateTime startDate,
+    required DateTime endDate,
+    required String title,
+    required String description,
+    required String notice,
+    required String imageAsset,
+  }) async {
+    try {
+      final updated = await ref.read(reservationRepositoryProvider).update(
+            id,
+            title: title,
+            description: description,
+            notice: notice,
+            startAt: startDate,
+            endAt: endDate,
+            imageAsset: imageAsset,
+          );
+      if (updated != null) {
+        state = [
+          for (final r in state)
+            if (r.id == id) updated else r,
+        ];
+        return;
+      }
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+    final wd = weekdays[startDate.weekday - 1];
+    updateReservation(
+      id: id,
+      title: title,
+      dateLabel:
+          '${startDate.month}월 ${startDate.day}일 ($wd)  ·  ${startDate.hour.toString().padLeft(2, '0')}:${startDate.minute.toString().padLeft(2, '0')}',
+      fullDateTimeLabel:
+          '${startDate.year}년 ${startDate.month}월 ${startDate.day}일 ($wd)  ·  ${startDate.hour.toString().padLeft(2, '0')}:${startDate.minute.toString().padLeft(2, '0')}–${endDate.hour.toString().padLeft(2, '0')}:${endDate.minute.toString().padLeft(2, '0')}',
+      startDate: startDate,
+      description: description,
+      notice: notice,
       imageAsset: imageAsset,
     );
   }
@@ -664,6 +790,82 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
           item,
     ];
   }
+
+  Future<void> refreshFromApi() async {
+    try {
+      final items = await ref.read(goodsRepositoryProvider).fetchAll();
+      if (items != null) {
+        state = items;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> createGoodsAsync({
+    required String name,
+    required String giver,
+    required String receiver,
+    required String description,
+    List<String>? photoAssets,
+  }) async {
+    final now = DateTime.now();
+    final dateStr =
+        '${now.year}.${now.month.toString().padLeft(2, '0')}.${now.day.toString().padLeft(2, '0')}';
+    try {
+      final created = await ref.read(goodsRepositoryProvider).create(
+            name: name,
+            meetingTag: '파티룸 · 굿즈대장',
+            giver: giver,
+            givenDate: dateStr,
+            receiver: receiver,
+            description: description.isEmpty ? '사진에서 굿즈 상태를 확인해 주세요.' : description,
+            photoAssets: photoAssets,
+          );
+      if (created != null) {
+        state = [created, ...state];
+        return;
+      }
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+    addGoods(
+      name: name,
+      giver: giver,
+      receiver: receiver,
+      description: description,
+    );
+  }
+
+  Future<void> verifyReceiptAsync(
+    String id, {
+    String? verificationPhotoAsset,
+  }) async {
+    try {
+      final updated = await ref.read(goodsRepositoryProvider).verifyReceipt(
+            id,
+            verificationPhotoAsset: verificationPhotoAsset,
+          );
+      if (updated != null) {
+        state = [
+          for (final item in state)
+            if (item.id == id) updated else item,
+        ];
+        return;
+      }
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+    verifyReceipt(id, verificationPhotoAsset: verificationPhotoAsset);
+  }
 }
 
 final goodsProvider = NotifierProvider<GoodsNotifier, List<GoodsItem>>(
@@ -735,6 +937,45 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
     );
     state = [item, ...state];
     return id;
+  }
+
+  Future<void> refreshFromApi() async {
+    try {
+      final items = await ref.read(tempUseRepositoryProvider).fetchAll();
+      if (items != null) {
+        state = items;
+      }
+    } catch (_) {}
+  }
+
+  Future<String> createTempUseAsync({
+    required DateTime date,
+    required String detailPurpose,
+    required String requester,
+  }) async {
+    try {
+      final created = await ref.read(tempUseRepositoryProvider).create(
+            date: date,
+            detailPurpose: detailPurpose,
+            requester: requester,
+          );
+      if (created != null) {
+        state = [created, ...state];
+        return created.id;
+      }
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+    return addTempUse(
+      date: date,
+      detailPurpose: detailPurpose,
+      requester: requester,
+    );
   }
 }
 

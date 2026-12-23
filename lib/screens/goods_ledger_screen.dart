@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import '../core/api_client.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_image.dart';
 
 class GoodsLedgerScreen extends ConsumerStatefulWidget {
   const GoodsLedgerScreen({super.key});
@@ -16,6 +21,16 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
   final _searchController = TextEditingController();
   String _filterBy = '전체';
   String? _selectedId;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) {
+        ref.read(goodsProvider.notifier).refreshFromApi();
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -214,8 +229,8 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
                                             ClipRRect(
                                               borderRadius:
                                                   BorderRadius.circular(10),
-                                              child: Image.asset(
-                                                item.photoAssets.first,
+                                              child: AppImage(
+                                                source: item.photoAssets.first,
                                                 width: 48,
                                                 height: 48,
                                                 fit: BoxFit.cover,
@@ -437,8 +452,8 @@ class _GoodsDetailCard extends StatelessWidget {
                                     padding: const EdgeInsets.only(right: 8),
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(14),
-                                      child: Image.asset(
-                                        asset,
+                                      child: AppImage(
+                                        source: asset,
                                         height: 170,
                                         fit: BoxFit.cover,
                                       ),
@@ -522,6 +537,9 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _receiverCtrl = TextEditingController(text: '박지호');
+  final List<String> _uploadedPhotos = [];
+  bool _isUploading = false;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -529,6 +547,40 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
     _descCtrl.dispose();
     _receiverCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndUploadPhotos() async {
+    try {
+      final picker = ImagePicker();
+      final files = await picker.pickMultiImage();
+      if (files.isEmpty) return;
+      setState(() => _isUploading = true);
+      final uploaded = <String>[];
+      for (final file in files.take(4)) {
+        final bytes = await file.readAsBytes();
+        String? url;
+        try {
+          url = await ref.read(uploadRepositoryProvider).uploadImage(
+                bytes: bytes,
+                filename: file.name,
+              );
+        } catch (_) {}
+        uploaded.add(url ?? 'data:image/jpeg;base64,${base64Encode(bytes)}');
+      }
+      if (mounted) {
+        setState(() {
+          _uploadedPhotos.addAll(uploaded);
+          _isUploading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isUploading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('사진을 불러오지 못했습니다.')),
+        );
+      }
+    }
   }
 
   @override
@@ -599,35 +651,46 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
                             ),
                             const SizedBox(height: 12),
                             Row(
-                              children: [
-                                Expanded(
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: Image.asset(
-                                      'assets/images/event_book.png',
-                                      height: 110,
-                                      fit: BoxFit.cover,
+                              children: (_uploadedPhotos.isNotEmpty
+                                      ? _uploadedPhotos
+                                      : const [
+                                          'assets/images/event_book.png',
+                                          'assets/images/event_study.png',
+                                        ])
+                                  .take(3)
+                                  .map(
+                                    (src) => Expanded(
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 8),
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          child: AppImage(
+                                            source: src,
+                                            height: 110,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: Image.asset(
-                                      'assets/images/event_study.png',
-                                      height: 110,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                                  )
+                                  .toList(),
                             ),
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
-                              onPressed: () {},
-                              icon: const Icon(Icons.attach_file, size: 16),
-                              label: const Text('파일 첨부'),
+                              onPressed:
+                                  _isUploading ? null : _pickAndUploadPhotos,
+                              icon: _isUploading
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.attach_file, size: 16),
+                              label: Text(_isUploading ? '업로드 중...' : '파일 첨부'),
                             ),
                           ],
                         ),
@@ -681,19 +744,55 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
                                 ),
                                 const SizedBox(width: 10),
                                 FilledButton.icon(
-                                  onPressed: () {
-                                    if (_nameCtrl.text.trim().isEmpty ||
-                                        _receiverCtrl.text.trim().isEmpty) {
-                                      return;
-                                    }
-                                    ref.read(goodsProvider.notifier).addGoods(
-                                          name: _nameCtrl.text.trim(),
-                                          giver: '김서윤',
-                                          receiver: _receiverCtrl.text.trim(),
-                                          description: _descCtrl.text.trim(),
-                                        );
-                                    context.go('/goods');
-                                  },
+                                  onPressed: (_isSubmitting || _isUploading)
+                                      ? null
+                                      : () async {
+                                          if (_nameCtrl.text.trim().isEmpty ||
+                                              _receiverCtrl.text
+                                                  .trim()
+                                                  .isEmpty) {
+                                            return;
+                                          }
+                                          setState(() => _isSubmitting = true);
+                                          try {
+                                            final giver = ref
+                                                .read(currentUserProvider)
+                                                .name;
+                                            await ref
+                                                .read(goodsProvider.notifier)
+                                                .createGoodsAsync(
+                                                  name: _nameCtrl.text.trim(),
+                                                  giver: giver.isEmpty
+                                                      ? '김서윤'
+                                                      : giver,
+                                                  receiver:
+                                                      _receiverCtrl.text.trim(),
+                                                  description:
+                                                      _descCtrl.text.trim(),
+                                                  photoAssets: _uploadedPhotos
+                                                          .isNotEmpty
+                                                      ? List<String>.from(
+                                                          _uploadedPhotos)
+                                                      : null,
+                                                );
+                                            if (context.mounted) {
+                                              context.go('/goods');
+                                            }
+                                          } on ApiException catch (e) {
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                SnackBar(
+                                                    content: Text(e.message)),
+                                              );
+                                            }
+                                          } finally {
+                                            if (mounted) {
+                                              setState(
+                                                  () => _isSubmitting = false);
+                                            }
+                                          }
+                                        },
                                   icon: const Icon(Icons.add, size: 18),
                                   label: const Text('굿즈 등록하기'),
                                 ),
@@ -714,15 +813,56 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
   }
 }
 
-class GoodsVerifyScreen extends ConsumerWidget {
+class GoodsVerifyScreen extends ConsumerStatefulWidget {
   const GoodsVerifyScreen({super.key, required this.goodsId});
 
   final String goodsId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GoodsVerifyScreen> createState() => _GoodsVerifyScreenState();
+}
+
+class _GoodsVerifyScreenState extends ConsumerState<GoodsVerifyScreen> {
+  String? _verificationPhotoUrl;
+  bool _isUploading = false;
+  bool _isSubmitting = false;
+
+  Future<void> _pickAndUploadPhoto() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.gallery);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() => _isUploading = true);
+      String? url;
+      try {
+        url = await ref.read(uploadRepositoryProvider).uploadImage(
+              bytes: bytes,
+              filename: picked.name,
+            );
+      } catch (_) {}
+      final resolved = url ?? 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      if (mounted) {
+        setState(() {
+          _verificationPhotoUrl = resolved;
+          _isUploading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isUploading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('사진을 불러오지 못했습니다.')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final goods = ref.watch(goodsProvider);
-    final found = goods.where((g) => g.id == goodsId);
+    final found = goods.where((g) => g.id == widget.goodsId);
     final item =
         found.isNotEmpty ? found.first : (goods.isNotEmpty ? goods.first : null);
     final isWide = MediaQuery.sizeOf(context).width >= 900;
@@ -778,8 +918,8 @@ class GoodsVerifyScreen extends ConsumerWidget {
                               children: [
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
-                                  child: Image.asset(
-                                    item.photoAssets.first,
+                                  child: AppImage(
+                                    source: item.photoAssets.first,
                                     width: 56,
                                     height: 56,
                                     fit: BoxFit.cover,
@@ -846,24 +986,68 @@ class GoodsVerifyScreen extends ConsumerWidget {
                               const SizedBox(height: 10),
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(14),
-                                child: Image.asset(
-                                  item.photoAssets.first,
+                                child: AppImage(
+                                  source: _verificationPhotoUrl ??
+                                      item.photoAssets.first,
                                   height: 160,
                                   width: 220,
                                   fit: BoxFit.cover,
                                 ),
+                              ),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed:
+                                    _isUploading ? null : _pickAndUploadPhoto,
+                                icon: _isUploading
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.add_a_photo_outlined,
+                                        size: 16),
+                                label: Text(
+                                    _isUploading ? '업로드 중...' : '인증 사진 첨부'),
                               ),
                               const SizedBox(height: 16),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   FilledButton.icon(
-                                    onPressed: () {
-                                      ref
-                                          .read(goodsProvider.notifier)
-                                          .verifyReceipt(item.id);
-                                      context.go('/goods/${item.id}/complete');
-                                    },
+                                    onPressed: (_isSubmitting || _isUploading)
+                                        ? null
+                                        : () async {
+                                            setState(
+                                                () => _isSubmitting = true);
+                                            try {
+                                              await ref
+                                                  .read(goodsProvider.notifier)
+                                                  .verifyReceiptAsync(
+                                                    item.id,
+                                                    verificationPhotoAsset:
+                                                        _verificationPhotoUrl,
+                                                  );
+                                              if (context.mounted) {
+                                                context.go(
+                                                    '/goods/${item.id}/complete');
+                                              }
+                                            } on ApiException catch (e) {
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  SnackBar(
+                                                      content: Text(e.message)),
+                                                );
+                                              }
+                                            } finally {
+                                              if (mounted) {
+                                                setState(() =>
+                                                    _isSubmitting = false);
+                                              }
+                                            }
+                                          },
                                     icon: const Icon(Icons.check, size: 18),
                                     label: const Text('수령 완료하기'),
                                   ),
@@ -1027,8 +1211,8 @@ class GoodsCompleteScreen extends ConsumerWidget {
                               const SizedBox(height: 14),
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(14),
-                                child: Image.asset(
-                                  item.verificationPhotoAsset ??
+                                child: AppImage(
+                                  source: item.verificationPhotoAsset ??
                                       item.photoAssets.first,
                                   height: 180,
                                   width: double.infinity,

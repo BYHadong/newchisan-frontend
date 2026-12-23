@@ -1,0 +1,32 @@
+server {
+    listen ${PORT};
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript application/wasm;
+
+    location = /index.html {
+        add_header Cache-Control "no-store, no-cache, must-revalidate";
+    }
+
+    location = /flutter_bootstrap.js {
+        add_header Cache-Control "no-store, no-cache, must-revalidate";
+    }
+
+    location = /flutter_service_worker.js {
+        add_header Cache-Control "no-store, no-cache, must-revalidate";
+    }
+
+    location = /version.json {
+        add_header Cache-Control "no-store, no-cache, must-revalidate";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

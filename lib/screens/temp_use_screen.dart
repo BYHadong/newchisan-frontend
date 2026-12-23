@@ -4,11 +4,26 @@ import 'package:go_router/go_router.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 
-class TempUseListScreen extends ConsumerWidget {
+class TempUseListScreen extends ConsumerStatefulWidget {
   const TempUseListScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TempUseListScreen> createState() => _TempUseListScreenState();
+}
+
+class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) {
+        ref.read(tempUsesProvider.notifier).refreshFromApi();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final items = ref.watch(tempUsesProvider);
     final upcomingCount = items.where((e) => !e.isCompleted).length;
     final isCompact = MediaQuery.sizeOf(context).width < 768;
@@ -345,18 +360,23 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                           ),
                           const SizedBox(width: 10),
                           FilledButton.icon(
-                            onPressed: () {
+                            onPressed: () async {
                               final purpose = _purposeCtrl.text.trim().isEmpty
                                   ? '굿즈 정리와 포장을 위해 잠시 사용해요.'
                                   : _purposeCtrl.text.trim();
-                              final id = ref
+                              final requester =
+                                  ref.read(currentUserProvider).name;
+                              final id = await ref
                                   .read(tempUsesProvider.notifier)
-                                  .addTempUse(
+                                  .createTempUseAsync(
                                     date: _selectedDate,
                                     detailPurpose: purpose,
-                                    requester: '김서윤',
+                                    requester:
+                                        requester.isEmpty ? '김서윤' : requester,
                                   );
-                              context.go('/temp-use/$id/complete');
+                              if (context.mounted) {
+                                context.go('/temp-use/$id/complete');
+                              }
                             },
                             icon: const Icon(Icons.add, size: 18),
                             label: const Text('임시 사용 등록하기'),

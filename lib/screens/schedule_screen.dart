@@ -5,6 +5,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_image.dart';
 import '../widgets/reservation_detail_panel.dart';
 
 class ScheduleScreen extends ConsumerStatefulWidget {
@@ -18,6 +19,16 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   bool _showCalendar = false;
   DateTime _focusedDay = DateTime(2026, 11, 14);
   DateTime _selectedDay = DateTime(2026, 11, 14);
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) {
+        ref.read(reservationsProvider.notifier).refreshFromApi();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -263,8 +274,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                       const SizedBox(width: 12),
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(12),
-                                        child: Image.asset(
-                                          item.imageAsset,
+                                        child: AppImage(
+                                          source: item.imageAsset,
                                           width: isCompact ? 55 : 112,
                                           height: isCompact ? 54 : 88,
                                           fit: BoxFit.cover,

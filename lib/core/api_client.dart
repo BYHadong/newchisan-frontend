@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 class ApiConfig {
@@ -11,6 +13,11 @@ class ApiConfig {
   static const bool enableRemoteApi = bool.fromEnvironment(
     'ENABLE_REMOTE_API',
     defaultValue: true,
+  );
+
+  static const bool requireAuthOnStart = bool.fromEnvironment(
+    'REQUIRE_AUTH_ON_START',
+    defaultValue: false,
   );
 }
 
@@ -199,6 +206,31 @@ class ApiClient {
       return await _dio.delete<T>(
         path,
         options: Options(extra: {'skipAuth': skipAuth}),
+      );
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<Response<T>> postMultipart<T>(
+    String path, {
+    required Uint8List bytes,
+    required String filename,
+    String fieldName = 'file',
+    bool skipAuth = false,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        fieldName: MultipartFile.fromBytes(bytes, filename: filename),
+      });
+      return await _dio.post<T>(
+        path,
+        data: formData,
+        options: Options(
+          contentType: 'multipart/form-data',
+          receiveTimeout: const Duration(seconds: 30),
+          extra: {'skipAuth': skipAuth},
+        ),
       );
     } on DioException catch (e) {
       throw _mapError(e);

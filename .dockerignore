@@ -1,0 +1,6 @@
+.dart_tool/
+.idea/
+.git/
+build/*
+!build/web
+!build/web/**

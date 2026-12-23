@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import 'app_image.dart';
 
 class ReservationDetailPanel extends ConsumerWidget {
   const ReservationDetailPanel({
@@ -19,9 +20,6 @@ class ReservationDetailPanel extends ConsumerWidget {
     final role = ref.watch(roleProvider);
     final currentUser = ref.watch(currentUserProvider);
     final currentMemberName = currentUser.name;
-    final currentParticipantRole = role == UserRole.general
-        ? ParticipantRole.general
-        : ParticipantRole.membership;
     final isJoined = reservation.participants.any(
       (p) => !p.isGuest && p.name == currentMemberName,
     );
@@ -76,8 +74,8 @@ class ReservationDetailPanel extends ConsumerWidget {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: Image.asset(
-                      reservation.imageAsset,
+                    child: AppImage(
+                      source: reservation.imageAsset,
                       height: 220,
                       width: double.infinity,
                       fit: BoxFit.cover,
@@ -269,14 +267,18 @@ class ReservationDetailPanel extends ConsumerWidget {
                           role == UserRole.admin ||
                           isJoined)
                       ? () {
-                          final link = '/invite/${reservation.inviteToken}';
-                          Clipboard.setData(ClipboardData(text: link));
+                          final path = '/invite/${reservation.inviteToken}';
+                          final fullUrl = (Uri.base.scheme == 'http' ||
+                                  Uri.base.scheme == 'https')
+                              ? '${Uri.base.origin}$path'
+                              : path;
+                          Clipboard.setData(ClipboardData(text: fullUrl));
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('게스트 초대 링크가 복사되었습니다: $link'),
+                              content: Text('게스트 초대 링크가 복사되었습니다: $fullUrl'),
                               action: SnackBarAction(
                                 label: '열기',
-                                onPressed: () => context.go(link),
+                                onPressed: () => context.go(path),
                               ),
                             ),
                           );
@@ -297,10 +299,10 @@ class ReservationDetailPanel extends ConsumerWidget {
                 const SizedBox(height: 6),
                 FilledButton(
                   onPressed: () {
-                    ref.read(reservationsProvider.notifier).toggleJoin(
-                          reservation.id,
-                          currentMemberName,
-                          currentParticipantRole,
+                    ref.read(reservationsProvider.notifier).toggleJoinAsync(
+                          reservationId: reservation.id,
+                          userName: currentMemberName,
+                          userRole: role,
                         );
                   },
                   child: Text(isJoined ? '참가 취소' : '참가하기'),

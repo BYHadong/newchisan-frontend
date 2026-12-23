@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_image.dart';
 
 class MyPageScreen extends ConsumerWidget {
   const MyPageScreen({super.key});
@@ -161,8 +162,8 @@ class MyPageScreen extends ConsumerWidget {
                                     contentPadding: EdgeInsets.zero,
                                     leading: ClipRRect(
                                       borderRadius: BorderRadius.circular(10),
-                                      child: Image.asset(
-                                        r.imageAsset,
+                                      child: AppImage(
+                                        source: r.imageAsset,
                                         width: 48,
                                         height: 48,
                                         fit: BoxFit.cover,
@@ -222,8 +223,8 @@ class MyPageScreen extends ConsumerWidget {
                                     contentPadding: EdgeInsets.zero,
                                     leading: ClipRRect(
                                       borderRadius: BorderRadius.circular(10),
-                                      child: Image.asset(
-                                        r.imageAsset,
+                                      child: AppImage(
+                                        source: r.imageAsset,
                                         width: 48,
                                         height: 48,
                                         fit: BoxFit.cover,

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../core/api_client.dart';
 import '../models/models.dart';
 
@@ -150,6 +152,7 @@ class ReservationRepository {
     DateTime? startAt,
     DateTime? endAt,
     int? maxParticipants,
+    String? imageAsset,
   }) async {
     if (!ApiConfig.enableRemoteApi) return null;
     final res = await _client.patch<Map<String, dynamic>>(
@@ -161,6 +164,7 @@ class ReservationRepository {
         if (startAt != null) 'start_at': startAt.toUtc().toIso8601String(),
         if (endAt != null) 'end_at': endAt.toUtc().toIso8601String(),
         if (maxParticipants != null) 'max_participants': maxParticipants,
+        if (imageAsset != null) 'image_asset': imageAsset,
       },
     );
     final data = res.data;
@@ -302,21 +306,19 @@ class TempUseRepository {
   }
 
   Future<TempUseItem?> create({
-    required String ownerName,
-    required String itemName,
-    required String place,
-    required String dateRange,
-    required String description,
+    required DateTime date,
+    required String detailPurpose,
+    required String requester,
   }) async {
     if (!ApiConfig.enableRemoteApi) return null;
+    final isoDate =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     final res = await _client.post<Map<String, dynamic>>(
       '/temp-uses/',
       data: {
-        'owner_name': ownerName,
-        'item_name': itemName,
-        'place': place,
-        'date_range': dateRange,
-        'description': description,
+        'use_date': isoDate,
+        'detail_purpose': detailPurpose,
+        'user_name': requester,
       },
     );
     final data = res.data;
@@ -368,5 +370,24 @@ class AdminRepository {
     final data = res.data;
     if (data == null) return null;
     return MemberRecord.fromJson(data);
+  }
+}
+
+class UploadRepository {
+  UploadRepository(this._client);
+
+  final ApiClient _client;
+
+  Future<String?> uploadImage({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.postMultipart<Map<String, dynamic>>(
+      '/uploads/image/',
+      bytes: bytes,
+      filename: filename,
+    );
+    return res.data?['url']?.toString();
   }
 }
