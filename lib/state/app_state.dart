@@ -181,6 +181,20 @@ class CurrentUserNotifier extends Notifier<AppUser> {
     }
     signup(name: name, email: email);
   }
+
+  Future<void> refreshMeAsync() async {
+    if (!ApiConfig.requireAuthOnStart) return;
+    final token = ref.read(apiClientProvider).accessToken;
+    if (token == null || token.isEmpty) return;
+    try {
+      final freshUser = await ref.read(authRepositoryProvider).fetchMe();
+      if (freshUser != null) {
+        state = freshUser;
+        ref.read(roleProvider.notifier).setRole(freshUser.role);
+        await _persistSession(freshUser);
+      }
+    } catch (_) {}
+  }
 }
 
 final currentUserProvider =

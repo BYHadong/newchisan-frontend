@@ -160,5 +160,23 @@ void main() {
     container.read(roleProvider.notifier).setRole(UserRole.admin);
     await tester.pumpAndSettle();
     expect(find.text('새 예약'), findsOneWidget);
+    expect(find.text('운영 콘솔'), findsOneWidget);
+  });
+
+  testWidgets('AppShell does not expose role switcher menu to users',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PopupMenuButton<String>), findsNothing);
+    expect(find.text('미리보기 등급 전환'), findsNothing);
+    expect(find.text('운영자로 보기'), findsNothing);
   });
 }

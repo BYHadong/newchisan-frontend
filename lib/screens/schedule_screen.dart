@@ -28,6 +28,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     super.initState();
     Future.microtask(() {
       if (mounted) {
+        ref.read(currentUserProvider.notifier).refreshMeAsync();
         ref.read(reservationsProvider.notifier).refreshFromApi();
       }
     });

@@ -164,80 +164,30 @@ class _ServiceHeader extends ConsumerWidget {
             ),
           ),
           const Spacer(),
-          PopupMenuButton<String>(
-            tooltip: '등급 전환 및 메뉴',
-            onSelected: (value) {
-              switch (value) {
-                case 'role_membership':
-                  ref.read(roleProvider.notifier).setRole(UserRole.membership);
-                case 'role_general':
-                  ref.read(roleProvider.notifier).setRole(UserRole.general);
-                case 'role_admin':
-                  ref.read(roleProvider.notifier).setRole(UserRole.admin);
-                case 'admin':
-                  context.go('/admin');
-                case 'login':
-                  context.go('/login');
-                case 'signup':
-                  context.go('/signup');
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                enabled: false,
-                child: Text('미리보기 등급 전환', style: TextStyle(fontSize: 12)),
-              ),
-              const PopupMenuItem(
-                value: 'role_membership',
-                child: Text('멤버십 회원으로 보기'),
-              ),
-              const PopupMenuItem(
-                value: 'role_general',
-                child: Text('일반 회원으로 보기'),
-              ),
-              const PopupMenuItem(
-                value: 'role_admin',
-                child: Text('운영자로 보기'),
-              ),
-              const PopupMenuDivider(),
-              if (role == UserRole.admin)
-                const PopupMenuItem(
-                  value: 'admin',
-                  child: Text('운영자 페이지 (/admin)'),
-                ),
-              const PopupMenuItem(
-                value: 'login',
-                child: Text('로그인 (/login)'),
-              ),
-              const PopupMenuItem(
-                value: 'signup',
-                child: Text('회원가입 (/signup)'),
-              ),
-            ],
+          if (role == UserRole.admin) ...[
+            OutlinedButton.icon(
+              onPressed: () => context.go('/admin'),
+              icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
+              label: Text(isCompact ? '운영' : '운영 콘솔'),
+            ),
+            const SizedBox(width: 8),
+          ],
+          InkWell(
+            onTap: () => context.go('/me'),
+            borderRadius: BorderRadius.circular(8),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: AppColors.secondaryContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    role.label,
-                    style: const TextStyle(
-                      color: AppColors.onSecondaryContainer,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 11,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  const Icon(
-                    Icons.arrow_drop_down,
-                    size: 16,
-                    color: AppColors.onSecondaryContainer,
-                  ),
-                ],
+              child: Text(
+                role.label,
+                style: const TextStyle(
+                  color: AppColors.onSecondaryContainer,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11,
+                ),
               ),
             ),
           ),

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/api_client.dart';
 import '../models/models.dart';
 import '../screens/admin_screen.dart';
 import '../screens/auth_screens.dart';
@@ -29,7 +30,9 @@ final appRouter = GoRouter(
       return isPublic ? null : '/login';
     }
 
-    if (path == '/admin' && role != UserRole.admin) {
+    if (path == '/admin' &&
+        (role != UserRole.admin ||
+            (ApiConfig.requireAuthOnStart && user.role != UserRole.admin))) {
       return '/';
     }
 
