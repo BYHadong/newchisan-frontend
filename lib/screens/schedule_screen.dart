@@ -8,6 +8,8 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
 import '../widgets/reservation_detail_panel.dart';
+import '../widgets/schedule_filter_dialog.dart';
+import '../widgets/themed_pickers.dart';
 
 class ScheduleScreen extends ConsumerStatefulWidget {
   const ScheduleScreen({super.key});
@@ -18,6 +20,7 @@ class ScheduleScreen extends ConsumerStatefulWidget {
 
 class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   bool _showCalendar = false;
+  ScheduleFilterOptions _filter = const ScheduleFilterOptions();
   String? _loadError;
   DateTime _focusedDay =
       ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 14);
@@ -52,7 +55,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   @override
   Widget build(BuildContext context) {
     final role = ref.watch(roleProvider);
-    final reservations = ref.watch(reservationsProvider);
+    final allReservations = ref.watch(reservationsProvider);
+    final currentUser = ref.watch(currentUserProvider);
+    final reservations = _filter.apply(
+      allReservations,
+      userId: currentUser.id,
+      userName: currentUser.name,
+    );
     final tempUses = ref.watch(tempUsesProvider);
     final selectedId = ref.watch(selectedReservationIdProvider);
     final width = MediaQuery.sizeOf(context).width;
@@ -138,28 +147,66 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                   color: AppColors.onSurface,
                                 ),
                               ),
-                              const Spacer(),
-                              SegmentedButton<bool>(
-                                showSelectedIcon: false,
-                                style: ButtonStyle(
+                              const SizedBox(width: 4),
+                              Badge(
+                                isLabelVisible: _filter.hasActiveFilters,
+                                label: Text('${_filter.activeCount}'),
+                                child: IconButton(
+                                  tooltip: '일정 필터',
                                   visualDensity: VisualDensity.compact,
-                                  textStyle: WidgetStateProperty.all(
-                                    const TextStyle(fontSize: 12),
+                                  icon: const Icon(Icons.tune, size: 20),
+                                  onPressed: () async {
+                                    final result =
+                                        await ScheduleFilterDialog.show(
+                                      context,
+                                      initialOptions: _filter,
+                                    );
+                                    if (result != null && mounted) {
+                                      setState(() => _filter = result);
+                                    }
+                                  },
+                                ),
+                              ),
+                              const Spacer(),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: SegmentedButton<bool>(
+                                    showSelectedIcon: false,
+                                    style: ButtonStyle(
+                                      visualDensity: VisualDensity.compact,
+                                      textStyle: WidgetStateProperty.all(
+                                        const TextStyle(fontSize: 12),
+                                      ),
+                                    ),
+                                    segments: const [
+                                      ButtonSegment(
+                                        value: false,
+                                        icon: Icon(Icons.list, size: 16),
+                                        label: Text(
+                                          '일정순',
+                                          maxLines: 1,
+                                          softWrap: false,
+                                        ),
+                                      ),
+                                      ButtonSegment(
+                                        value: true,
+                                        icon: Icon(
+                                          Icons.calendar_month,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          '캘린더',
+                                          maxLines: 1,
+                                          softWrap: false,
+                                        ),
+                                      ),
+                                    ],
+                                    selected: {_showCalendar},
+                                    onSelectionChanged: (s) => setState(
+                                        () => _showCalendar = s.first),
                                   ),
                                 ),
-                                segments: const [
-                                  ButtonSegment(
-                                    value: false,
-                                    label: Text('일정순'),
-                                  ),
-                                  ButtonSegment(
-                                    value: true,
-                                    label: Text('캘린더'),
-                                  ),
-                                ],
-                                selected: {_showCalendar},
-                                onSelectionChanged: (s) =>
-                                    setState(() => _showCalendar = s.first),
                               ),
                             ],
                           ),
@@ -167,6 +214,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                         const Divider(height: 1),
                         if (_showCalendar) ...[
                           TableCalendar<Object>(
+                            locale: AppCalendarConfig.locale,
                             firstDay: DateTime(2026, 1, 1),
                             lastDay: DateTime(2027, 12, 31),
                             focusedDay: _focusedDay,
@@ -217,6 +265,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                             headerStyle: const HeaderStyle(
                               formatButtonVisible: false,
                               titleCentered: true,
+                              titleTextFormatter:
+                                  AppCalendarConfig.formatYearMonth,
+                            ),
+                            daysOfWeekStyle: const DaysOfWeekStyle(
+                              dowTextFormatter: AppCalendarConfig.weekdayText,
                             ),
                           ),
                           const Divider(height: 1),

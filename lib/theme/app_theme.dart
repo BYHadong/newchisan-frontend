@@ -23,10 +23,19 @@ class AppColors {
   static const tableHeader = Color(0xFFE2D6DD);
 }
 
+const List<String> _appFontFallback = [
+  'NanumGothic',
+  'Noto Sans KR',
+  'Apple SD Gothic Neo',
+  'Malgun Gothic',
+  'sans-serif',
+];
+
 ThemeData buildAppTheme() {
   return ThemeData(
     useMaterial3: true,
-    fontFamily: 'Noto Sans KR',
+    fontFamily: 'NanumGothic',
+    fontFamilyFallback: _appFontFallback,
     scaffoldBackgroundColor: AppColors.surface,
     colorScheme: const ColorScheme.light(
       primary: AppColors.primaryStrong,
@@ -51,7 +60,8 @@ ThemeData buildAppTheme() {
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
         textStyle: const TextStyle(
-          fontFamily: 'Noto Sans KR',
+          fontFamily: 'NanumGothic',
+          fontFamilyFallback: _appFontFallback,
           fontWeight: FontWeight.w700,
           fontSize: 13,
         ),
@@ -65,7 +75,8 @@ ThemeData buildAppTheme() {
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         textStyle: const TextStyle(
-          fontFamily: 'Noto Sans KR',
+          fontFamily: 'NanumGothic',
+          fontFamilyFallback: _appFontFallback,
           fontWeight: FontWeight.w700,
           fontSize: 13,
         ),

@@ -70,8 +70,8 @@ class _GoodsFilterDialogState extends State<GoodsFilterDialog> {
         '굿즈 필터',
         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
       ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
+      content: SizedBox(
+        width: (MediaQuery.sizeOf(context).width - 120).clamp(240.0, 440.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

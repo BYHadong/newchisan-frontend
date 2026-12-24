@@ -691,18 +691,26 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
     deleteReservation(reservationId);
   }
 
+  bool _isMe(Participant p, String? userId, String userName) {
+    if (p.isGuest) return false;
+    if (userId != null && userId.isNotEmpty && p.userId == userId) return true;
+    return userName.trim().isNotEmpty && p.name == userName;
+  }
+
   Future<void> toggleJoinAsync({
     required String reservationId,
     required String userName,
     required UserRole userRole,
+    String? userId,
   }) async {
     final target = state.where((r) => r.id == reservationId).firstOrNull;
     final isJoined =
-        target?.participants.any((p) => p.name == userName) ?? false;
+        target?.participants.any((p) => _isMe(p, userId, userName)) ?? false;
     try {
+      final repo = ref.read(reservationRepositoryProvider);
       final updated = isJoined
-          ? await ref.read(reservationRepositoryProvider).leave(reservationId)
-          : await ref.read(reservationRepositoryProvider).join(reservationId);
+          ? await repo.leave(reservationId)
+          : await repo.join(reservationId);
       if (updated != null) {
         state = [
           for (final r in state)
@@ -710,7 +718,23 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
         ];
         return;
       }
-    } catch (_) {}
+    } on ApiException catch (e) {
+      if (e.statusCode == 409 || e.statusCode == 404) {
+        // Server state differs from local state: resync (single source of truth).
+        await refreshFromApi();
+        return;
+      }
+      if (ApiConfig.requireAuthOnStart) {
+        await refreshFromApi();
+        rethrow;
+      }
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) {
+        await refreshFromApi();
+        rethrow;
+      }
+    }
+    if (userName.trim().isEmpty) return;
     toggleJoin(
       reservationId,
       userName,
@@ -720,55 +744,163 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
     );
   }
 
-  Future<String> createInviteAsync(String reservationId) async {
+  Future<InviteLink> createInviteAsync(
+    String reservationId, {
+    String expiresIn = '7d',
+  }) async {
     try {
-      final token = await ref
+      final link = await ref
           .read(reservationRepositoryProvider)
-          .createInvite(reservationId);
-      if (token != null && token.isNotEmpty) {
-        return token;
+          .createInvite(reservationId, expiresIn: expiresIn);
+      if (link != null && link.token.isNotEmpty) {
+        return link;
       }
-    } catch (_) {}
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    }
     final target = state.where((r) => r.id == reservationId).firstOrNull;
-    return target?.inviteToken ?? 'invite-$reservationId';
+    return InviteLink(
+      token: target?.inviteToken ?? 'invite-$reservationId',
+    );
   }
 
-  Future<void> joinAsGuestAsync({
-    required String token,
-    required String nickname,
-  }) async {
+  Future<void> removeParticipantAsync(
+    String reservationId,
+    String participantId,
+  ) async {
     try {
       final updated = await ref
           .read(reservationRepositoryProvider)
-          .joinAsGuest(token: token, nickname: nickname);
+          .removeParticipant(reservationId, participantId);
       if (updated != null) {
         state = [
           for (final r in state)
-            if (r.id == updated.id) updated else r,
+            if (r.id == reservationId) updated else r,
         ];
         return;
       }
-    } catch (_) {}
-    final target = state.where((r) => r.inviteToken == token).firstOrNull;
-    if (target != null) {
-      state = [
-        for (final r in state)
-          if (r.id == target.id)
-            r.copyWith(
-              participants: [
-                ...r.participants,
-                Participant(
-                  id: 'g-${DateTime.now().millisecondsSinceEpoch}',
-                  name: nickname,
-                  role: ParticipantRole.guest,
-                  invitedBy: target.hostName,
-                ),
-              ],
-            )
-          else
-            r,
-      ];
+    } on ApiException {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) rethrow;
     }
+    state = [
+      for (final r in state)
+        if (r.id == reservationId)
+          r.copyWith(
+            participants:
+                r.participants.where((p) => p.id != participantId).toList(),
+          )
+        else
+          r,
+    ];
+  }
+
+  final Map<String, String> _mockGuestPins = {};
+
+  bool _isFatalGuestError(ApiException e) =>
+      e.statusCode == 403 ||
+      e.statusCode == 404 ||
+      e.statusCode == 409 ||
+      e.statusCode == 410 ||
+      (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500);
+
+  /// Returns the up-to-date participant list for the invited reservation.
+  Future<List<Participant>> joinAsGuestAsync({
+    required String token,
+    required String nickname,
+    required String pin,
+  }) async {
+    try {
+      final result = await ref
+          .read(reservationRepositoryProvider)
+          .joinAsGuest(token: token, nickname: nickname, pin: pin);
+      if (result != null) {
+        final updated = result.reservation;
+        if (updated.id.isNotEmpty) {
+          state = [
+            for (final r in state)
+              if (r.id == updated.id) updated else r,
+          ];
+        }
+        return result.participants;
+      }
+    } on ApiException catch (e) {
+      if (_isFatalGuestError(e)) rethrow;
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    }
+    final target = state.where((r) => r.inviteToken == token).firstOrNull;
+    if (target == null) return const [];
+    if (target.participants.any((p) => p.isGuest && p.name == nickname)) {
+      throw const ApiException(
+        message: '이미 사용 중인 닉네임입니다.',
+        statusCode: 400,
+      );
+    }
+    _mockGuestPins['$token|$nickname'] = pin;
+    final withGuest = target.copyWith(
+      participants: [
+        ...target.participants,
+        Participant(
+          id: 'g-${DateTime.now().millisecondsSinceEpoch}',
+          name: nickname,
+          role: ParticipantRole.guest,
+          invitedBy: target.hostName,
+        ),
+      ],
+    );
+    state = [
+      for (final r in state)
+        if (r.id == target.id) withGuest else r,
+    ];
+    return withGuest.participants;
+  }
+
+  Future<List<Participant>> cancelGuestAsync({
+    required String token,
+    required String nickname,
+    required String pin,
+  }) async {
+    try {
+      final list = await ref
+          .read(reservationRepositoryProvider)
+          .cancelGuest(token: token, nickname: nickname, pin: pin);
+      if (list != null) {
+        final target = state.where((r) => r.inviteToken == token).firstOrNull;
+        if (target != null) {
+          state = [
+            for (final r in state)
+              if (r.id == target.id) r.copyWith(participants: list) else r,
+          ];
+        }
+        return list;
+      }
+    } on ApiException catch (e) {
+      if (_isFatalGuestError(e)) rethrow;
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    }
+    final target = state.where((r) => r.inviteToken == token).firstOrNull;
+    if (target == null) return const [];
+    if (_mockGuestPins['$token|$nickname'] != pin) {
+      throw const ApiException(
+        message: '닉네임 또는 PIN이 올바르지 않습니다.',
+        statusCode: 403,
+      );
+    }
+    _mockGuestPins.remove('$token|$nickname');
+    final remaining = target.participants
+        .where((p) => !(p.isGuest && p.name == nickname))
+        .toList();
+    state = [
+      for (final r in state)
+        if (r.id == target.id) r.copyWith(participants: remaining) else r,
+    ];
+    return remaining;
   }
 }
 
@@ -805,13 +937,19 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
     required String giver,
     required String receiver,
     String? receiverUserId,
+    List<GoodsReceiver>? receivers,
     required String description,
     List<String>? photoAssets,
   }) {
     final now = DateTime.now();
     final dateStr =
         '${now.year}.${now.month.toString().padLeft(2, '0')}.${now.day.toString().padLeft(2, '0')}';
-    final cleanReceiver = receiver.trim().replaceFirst(RegExp(r'^@+'), '');
+    final tagged = receivers ?? const <GoodsReceiver>[];
+    final cleanReceiver = tagged.isNotEmpty
+        ? tagged.map((r) => r.nickname).join(', ')
+        : receiver.trim().replaceFirst(RegExp(r'^@+'), '');
+    final resolvedReceiverId =
+        tagged.isNotEmpty ? tagged.first.id : receiverUserId;
     final cleanGiver = giver.trim().replaceFirst(RegExp(r'^@+'), '');
     final currentUser = ref.read(currentUserProvider);
     final resolvedCreatorId =
@@ -825,7 +963,8 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
       giver: giver,
       givenDate: dateStr,
       receiver: cleanReceiver,
-      receiverUserId: receiverUserId,
+      receiverUserId: resolvedReceiverId,
+      receivers: tagged,
       createdById: resolvedCreatorId,
       createdAt: now.toIso8601String(),
       receivedDate: '미수령',
@@ -867,13 +1006,17 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
     required String giver,
     required String receiver,
     String? receiverUserId,
+    List<GoodsReceiver>? receivers,
     required String description,
     List<String>? photoAssets,
   }) async {
     final now = DateTime.now();
     final dateStr =
         '${now.year}.${now.month.toString().padLeft(2, '0')}.${now.day.toString().padLeft(2, '0')}';
-    final cleanReceiver = receiver.trim().replaceFirst(RegExp(r'^@+'), '');
+    final tagged = receivers ?? const <GoodsReceiver>[];
+    final cleanReceiver = tagged.isNotEmpty
+        ? tagged.map((r) => r.nickname).join(', ')
+        : receiver.trim().replaceFirst(RegExp(r'^@+'), '');
     try {
       final created = await ref.read(goodsRepositoryProvider).create(
             name: name,
@@ -882,6 +1025,7 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
             givenDate: dateStr,
             receiver: cleanReceiver,
             receiverUserId: receiverUserId,
+            receiverUserIds: tagged.map((r) => r.id).toList(),
             description: description.isEmpty ? '사진에서 굿즈 상태를 확인해 주세요.' : description,
             photoAssets: photoAssets,
           );
@@ -902,9 +1046,71 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
       giver: giver,
       receiver: cleanReceiver,
       receiverUserId: receiverUserId,
+      receivers: receivers,
       description: description,
       photoAssets: photoAssets,
     );
+  }
+
+  Future<void> updateGoodsAsync(
+    String id, {
+    required String name,
+    required String description,
+    required List<GoodsReceiver> receivers,
+    required List<String> photoAssets,
+  }) async {
+    try {
+      final updated = await ref.read(goodsRepositoryProvider).update(
+            id,
+            name: name,
+            description: description,
+            receiverUserIds: receivers.map((r) => r.id).toList(),
+            photoAssets: photoAssets,
+          );
+      if (updated != null) {
+        state = [
+          for (final item in state)
+            if (item.id == id) updated else item,
+        ];
+        return;
+      }
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+    state = [
+      for (final item in state)
+        if (item.id == id)
+          item.copyWith(
+            name: name,
+            description: description,
+            receivers: receivers,
+            photoAssets: photoAssets,
+          )
+        else
+          item,
+    ];
+  }
+
+  Future<void> deleteGoodsAsync(String id) async {
+    try {
+      await ref.read(goodsRepositoryProvider).delete(id);
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+    state = [
+      for (final item in state)
+        if (item.id != id) item,
+    ];
   }
 
   Future<void> verifyReceiptAsync(

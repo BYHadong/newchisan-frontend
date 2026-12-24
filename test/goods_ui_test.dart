@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:newchisan_frontend/main.dart';
+import 'package:newchisan_frontend/models/models.dart';
 import 'package:newchisan_frontend/router/app_router.dart';
 import 'package:newchisan_frontend/state/app_state.dart';
 import 'package:newchisan_frontend/widgets/app_image.dart';
@@ -56,7 +57,7 @@ void main() {
   });
 
   testWidgets(
-      'GoodsCreateScreen shows @nickname · #id popup and requires selecting a valid member',
+      'GoodsCreateScreen shows @nickname popup and requires selecting a valid member',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -79,9 +80,9 @@ void main() {
 
     await tester.enterText(fields.at(2), '@박');
     await tester.pumpAndSettle();
-    expect(find.text('@박지호 · #m-2'), findsOneWidget);
+    expect(find.text('@박지호'), findsOneWidget);
 
-    await tester.tap(find.text('@박지호 · #m-2'));
+    await tester.tap(find.text('@박지호'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('굿즈 등록하기'));
@@ -190,4 +191,145 @@ void main() {
     expect(find.text('수령완료 아이템'), findsWidgets);
     expect(find.text('독서 모임 나눔 도서'), findsNothing);
   });
+
+
+  testWidgets('GoodsCreateScreen supports multiple receivers and blocks self-tag',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/goods/new');
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '단체 굿즈');
+    await tester.enterText(fields.at(2), '@');
+    await tester.pumpAndSettle();
+
+    // Current user (최하늘) must be hidden from the picker.
+    expect(find.text('@최하늘'), findsNothing);
+    expect(find.text('@박지호'), findsOneWidget);
+    expect(find.text('@윤지민'), findsOneWidget);
+
+    await tester.tap(find.text('@박지호'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(2), '@윤');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('@윤지민'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InputChip), findsNWidgets(2));
+
+    // Self-tag typed manually is rejected.
+    await tester.enterText(find.byType(TextField).at(2), '최하늘');
+    await tester.tap(find.text('굿즈 등록하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('자기 자신은 수령자로 지정할 수 없습니다.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(2), '');
+    await tester.tap(find.text('굿즈 등록하기'));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NewchisanApp)),
+    );
+    final created =
+        container.read(goodsProvider).firstWhere((g) => g.name == '단체 굿즈');
+    expect(created.receivers.map((r) => r.id), ['m-2', 'm-3']);
+    expect(created.receiverHandle, '@박지호, @윤지민');
+  });
+
+  testWidgets('Goods author can delete own goods; non-author sees no menu',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/goods');
+    await tester.pumpAndSettle();
+    // Mock goods g-1 was registered by someone else.
+    expect(find.byTooltip('굿즈 관리'), findsNothing);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NewchisanApp)),
+    );
+    container.read(goodsProvider.notifier).addGoods(
+          name: '내가 올린 굿즈',
+          giver: '최하늘',
+          receiver: '박지호',
+          receivers: const [GoodsReceiver(id: 'm-2', nickname: '박지호')],
+          description: '삭제 테스트',
+        );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('굿즈 관리'), findsWidgets);
+
+    await tester.tap(find.byTooltip('굿즈 관리').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('삭제'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '삭제'));
+    await tester.pumpAndSettle();
+
+    expect(
+      container.read(goodsProvider).where((g) => g.name == '내가 올린 굿즈'),
+      isEmpty,
+    );
+  });
+
+  testWidgets('Goods ledger @ search opens mention picker and filters by user',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/goods');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '@윤');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('@윤지민'));
+    await tester.pumpAndSettle();
+    expect(find.text('등록된 굿즈 기록이 없습니다.'), findsOneWidget);
+
+    tester.widget<InputChip>(find.byType(InputChip)).onDeleted!();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '@박');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, '@박지호'));
+    await tester.pumpAndSettle();
+    expect(find.text('독서 모임 나눔 도서'), findsWidgets);
+  });
+
+  testWidgets('Goods filter dialog keeps search target chips on one line',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/goods');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('검색 필터'));
+    await tester.pumpAndSettle();
+
+    final tops = ['전체', '굿즈명', '전달자', '수령자']
+        .map((l) => tester
+            .getTopLeft(find.widgetWithText(ChoiceChip, l).first)
+            .dy)
+        .toSet();
+    expect(tops.length, 1);
+  });
 }
+
+

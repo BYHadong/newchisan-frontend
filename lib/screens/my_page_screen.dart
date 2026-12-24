@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/api_client.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
+import '../widgets/image_lightbox.dart';
 
 enum _RegisteredGoodsSort {
   latest('최신순'),
@@ -24,6 +26,42 @@ class MyPageScreen extends ConsumerStatefulWidget {
 
 class _MyPageScreenState extends ConsumerState<MyPageScreen> {
   _RegisteredGoodsSort _registeredSort = _RegisteredGoodsSort.latest;
+
+  Widget _reservationTrailing(Reservation r, AppUser user) {
+    final isHost = (user.id.isNotEmpty && r.hostId == user.id) ||
+        r.hostName == user.name;
+    final isJoined = r.participants.any(
+      (p) =>
+          !p.isGuest &&
+          ((user.id.isNotEmpty && p.userId == user.id) ||
+              (user.name.trim().isNotEmpty && p.name == user.name)),
+    );
+    if (isHost || !isJoined) return const Icon(Icons.chevron_right);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextButton(
+          onPressed: () async {
+            try {
+              await ref.read(reservationsProvider.notifier).toggleJoinAsync(
+                    reservationId: r.id,
+                    userName: user.name,
+                    userRole: ref.read(roleProvider),
+                    userId: user.id,
+                  );
+            } on ApiException catch (e) {
+              if (mounted) {
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(e.message)));
+              }
+            } catch (_) {}
+          },
+          child: const Text('참가 취소'),
+        ),
+        const Icon(Icons.chevron_right),
+      ],
+    );
+  }
 
   List<GoodsItem> _sortRegisteredGoods(List<GoodsItem> items) {
     final sorted = [...items];
@@ -78,14 +116,7 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
     final cleanUserName = user.name.trim().replaceFirst(RegExp(r'^@+'), '');
     final pendingGoods = goods.where((g) {
       if (g.isReceived) return false;
-      if (user.id.isNotEmpty &&
-          g.receiverUserId != null &&
-          g.receiverUserId!.isNotEmpty) {
-        return g.receiverUserId == user.id;
-      }
-      final cleanReceiver =
-          g.receiver.trim().replaceFirst(RegExp(r'^@+'), '');
-      return cleanUserName.isNotEmpty && cleanReceiver == cleanUserName;
+      return g.isReceiverUser(user.id, cleanUserName);
     }).toList();
     final registeredGoods = _sortRegisteredGoods(
       goods.where((g) {
@@ -265,13 +296,19 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                         ...pendingGoods.map(
                           (g) => ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: AppImage(
-                                source: g.coverPhoto,
-                                width: 48,
-                                height: 48,
-                                fit: BoxFit.cover,
+                            leading: GestureDetector(
+                              onTap: () => ImageLightbox.show(
+                                context,
+                                images: g.photoAssets,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: AppImage(
+                                  source: g.coverPhoto,
+                                  width: 48,
+                                  height: 48,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                             title: Text(
@@ -370,13 +407,19 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                         ...registeredGoods.map(
                           (g) => ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: AppImage(
-                                source: g.coverPhoto,
-                                width: 48,
-                                height: 48,
-                                fit: BoxFit.cover,
+                            leading: GestureDetector(
+                              onTap: () => ImageLightbox.show(
+                                context,
+                                images: g.photoAssets,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: AppImage(
+                                  source: g.coverPhoto,
+                                  width: 48,
+                                  height: 48,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                             title: Text(
@@ -476,21 +519,27 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                                   ...myHosted.map(
                                     (r) => ListTile(
                                       contentPadding: EdgeInsets.zero,
-                                      leading: ClipRRect(
-                                        borderRadius: BorderRadius.circular(10),
-                                        child: AppImage(
-                                          source: r.imageAsset,
-                                          width: 48,
-                                          height: 48,
-                                          fit: BoxFit.cover,
+                                      leading: GestureDetector(
+                                        onTap: () => ImageLightbox.show(
+                                          context,
+                                          images: [r.imageAsset],
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          child: AppImage(
+                                            source: r.imageAsset,
+                                            width: 48,
+                                            height: 48,
+                                            fit: BoxFit.cover,
+                                          ),
                                         ),
                                       ),
                                       title: Text(r.title,
                                           style: const TextStyle(
                                               fontWeight: FontWeight.w700)),
                                       subtitle: Text(r.dateLabel),
-                                      trailing:
-                                          const Icon(Icons.chevron_right),
+                                      trailing: _reservationTrailing(r, user),
                                       onTap: () =>
                                           context.go('/reservations/${r.id}'),
                                     ),
@@ -514,7 +563,8 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                                     !p.isGuest &&
                                     ((user.id.isNotEmpty &&
                                             p.userId == user.id) ||
-                                        p.name == user.name)))
+                                        (user.name.trim().isNotEmpty &&
+                                            p.name == user.name))))
                             .toList();
                         return Card(
                           child: Padding(
@@ -562,21 +612,27 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                                   ...myJoined.map(
                                     (r) => ListTile(
                                       contentPadding: EdgeInsets.zero,
-                                      leading: ClipRRect(
-                                        borderRadius: BorderRadius.circular(10),
-                                        child: AppImage(
-                                          source: r.imageAsset,
-                                          width: 48,
-                                          height: 48,
-                                          fit: BoxFit.cover,
+                                      leading: GestureDetector(
+                                        onTap: () => ImageLightbox.show(
+                                          context,
+                                          images: [r.imageAsset],
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          child: AppImage(
+                                            source: r.imageAsset,
+                                            width: 48,
+                                            height: 48,
+                                            fit: BoxFit.cover,
+                                          ),
                                         ),
                                       ),
                                       title: Text(r.title,
                                           style: const TextStyle(
                                               fontWeight: FontWeight.w700)),
                                       subtitle: Text(r.dateLabel),
-                                      trailing:
-                                          const Icon(Icons.chevron_right),
+                                      trailing: _reservationTrailing(r, user),
                                       onTap: () =>
                                           context.go('/reservations/${r.id}'),
                                     ),

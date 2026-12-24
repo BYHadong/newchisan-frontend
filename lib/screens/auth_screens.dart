@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/api_client.dart';
@@ -45,6 +46,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             email: email,
             password: password,
           );
+      TextInput.finishAutofillContext();
       if (mounted) context.go('/');
     } on ApiException catch (e) {
       if (mounted) {
@@ -141,22 +143,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         color: AppColors.onSurfaceVariant),
                                   ),
                                   const SizedBox(height: 20),
-                                  TextField(
-                                    controller: _emailController,
-                                    keyboardType: TextInputType.emailAddress,
-                                    decoration: const InputDecoration(
-                                      labelText: '이메일',
-                                      hintText: 'name@example.com',
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: _passwordController,
-                                    obscureText: true,
-                                    onSubmitted: (_) => _submit(),
-                                    decoration: const InputDecoration(
-                                      labelText: '비밀번호',
-                                      hintText: '비밀번호를 입력해 주세요.',
+                                  AutofillGroup(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        TextField(
+                                          controller: _emailController,
+                                          keyboardType:
+                                              TextInputType.emailAddress,
+                                          textInputAction: TextInputAction.next,
+                                          autofillHints: const [
+                                            AutofillHints.email,
+                                            AutofillHints.username,
+                                          ],
+                                          decoration: const InputDecoration(
+                                            labelText: '이메일',
+                                            hintText: 'name@example.com',
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        TextField(
+                                          controller: _passwordController,
+                                          obscureText: true,
+                                          textInputAction: TextInputAction.done,
+                                          autofillHints: const [
+                                            AutofillHints.password,
+                                          ],
+                                          onSubmitted: (_) => _submit(),
+                                          decoration: const InputDecoration(
+                                            labelText: '비밀번호',
+                                            hintText: '비밀번호를 입력해 주세요.',
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   const SizedBox(height: 20),
@@ -258,6 +279,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             email: email,
             password: password,
           );
+      TextInput.finishAutofillContext();
       if (mounted) context.go('/');
     } on ApiException catch (e) {
       if (mounted) {
@@ -356,41 +378,68 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 18),
-                                  TextField(
-                                    controller: _nameController,
-                                    decoration: const InputDecoration(
-                                      labelText: '닉네임',
-                                      prefixText: '@',
-                                      hintText: '하늘',
-                                      helperText:
-                                          '공백 없이 2~20자 (@태그에 사용돼요)',
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: _emailController,
-                                    keyboardType: TextInputType.emailAddress,
-                                    decoration: const InputDecoration(
-                                      labelText: '이메일',
-                                      hintText: 'name@example.com',
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: _passwordController,
-                                    obscureText: true,
-                                    decoration: const InputDecoration(
-                                      labelText: '비밀번호',
-                                      hintText: '8자 이상으로 만들어 주세요.',
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: _confirmController,
-                                    obscureText: true,
-                                    onSubmitted: (_) => _submit(),
-                                    decoration: const InputDecoration(
-                                      labelText: '비밀번호 확인',
+                                  AutofillGroup(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        TextField(
+                                          controller: _nameController,
+                                          textInputAction: TextInputAction.next,
+                                          autofillHints: const [
+                                            AutofillHints.nickname,
+                                          ],
+                                          decoration: const InputDecoration(
+                                            labelText: '닉네임',
+                                            prefixText: '@',
+                                            hintText: '하늘',
+                                            helperText:
+                                                '공백 없이 2~20자 (@태그에 사용돼요)',
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        TextField(
+                                          controller: _emailController,
+                                          keyboardType:
+                                              TextInputType.emailAddress,
+                                          textInputAction: TextInputAction.next,
+                                          autofillHints: const [
+                                            AutofillHints.email,
+                                            AutofillHints.username,
+                                          ],
+                                          decoration: const InputDecoration(
+                                            labelText: '이메일',
+                                            hintText: 'name@example.com',
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        TextField(
+                                          controller: _passwordController,
+                                          obscureText: true,
+                                          textInputAction: TextInputAction.next,
+                                          autofillHints: const [
+                                            AutofillHints.newPassword,
+                                          ],
+                                          decoration: const InputDecoration(
+                                            labelText: '비밀번호',
+                                            hintText: '8자 이상으로 만들어 주세요.',
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        TextField(
+                                          controller: _confirmController,
+                                          obscureText: true,
+                                          textInputAction: TextInputAction.done,
+                                          autofillHints: const [
+                                            AutofillHints.newPassword,
+                                          ],
+                                          onSubmitted: (_) => _submit(),
+                                          decoration: const InputDecoration(
+                                            labelText: '비밀번호 확인',
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   const SizedBox(height: 18),

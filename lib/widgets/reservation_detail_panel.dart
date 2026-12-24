@@ -9,6 +9,15 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'app_image.dart';
+import 'image_lightbox.dart';
+
+const inviteExpiryOptions = <(String, String)>[
+  ('5m', '5분'),
+  ('30m', '30분'),
+  ('1h', '1시간'),
+  ('7d', '7일'),
+  ('30d', '30일'),
+];
 
 class ReservationDetailPanel extends ConsumerWidget {
   const ReservationDetailPanel({
@@ -24,7 +33,11 @@ class ReservationDetailPanel extends ConsumerWidget {
     final currentUser = ref.watch(currentUserProvider);
     final currentMemberName = currentUser.name;
     final isJoined = reservation.participants.any(
-      (p) => !p.isGuest && p.name == currentMemberName,
+      (p) =>
+          !p.isGuest &&
+          ((currentUser.id.isNotEmpty && p.userId == currentUser.id) ||
+              (currentMemberName.trim().isNotEmpty &&
+                  p.name == currentMemberName)),
     );
     final canManage = role == UserRole.admin ||
         (currentUser.id.isNotEmpty && reservation.hostId == currentUser.id) ||
@@ -76,6 +89,125 @@ class ReservationDetailPanel extends ConsumerWidget {
       }
     }
 
+    Future<void> copyInvite() async {
+      var selected = '7d';
+      final expiresIn = await showDialog<String>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: const Text('게스트 초대 링크'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '링크 유효 기간',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final opt in inviteExpiryOptions)
+                      ChoiceChip(
+                        label: Text(opt.$2),
+                        selected: selected == opt.$1,
+                        onSelected: (_) =>
+                            setDialogState(() => selected = opt.$1),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('취소'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(selected),
+                child: const Text('링크 복사'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (expiresIn == null || !context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        final link = await ref
+            .read(reservationsProvider.notifier)
+            .createInviteAsync(reservation.id, expiresIn: expiresIn);
+        final path = '/invite/${link.token}';
+        final fullUrl =
+            (Uri.base.scheme == 'http' || Uri.base.scheme == 'https')
+                ? '${Uri.base.origin}$path'
+                : path;
+        unawaited(Clipboard.setData(ClipboardData(text: fullUrl)));
+        messenger.hideCurrentSnackBar();
+        final controller = messenger.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 5),
+            content: Text('게스트 초대 링크가 복사되었습니다: $fullUrl'),
+            action: SnackBarAction(
+              label: '열기',
+              onPressed: () {
+                if (context.mounted) context.go(path);
+              },
+            ),
+          ),
+        );
+        final timer = Timer(const Duration(seconds: 5), controller.close);
+        controller.closed.whenComplete(timer.cancel);
+      } on ApiException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      } catch (_) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('초대 링크를 만들지 못했습니다.')),
+        );
+      }
+    }
+
+    Future<void> toggleJoin() async {
+      var name = currentUser.name;
+      if (name.trim().isEmpty) {
+        await ref.read(currentUserProvider.notifier).refreshMeAsync();
+        name = ref.read(currentUserProvider).name;
+      }
+      try {
+        await ref.read(reservationsProvider.notifier).toggleJoinAsync(
+              reservationId: reservation.id,
+              userName: name,
+              userRole: role,
+              userId: ref.read(currentUserProvider).id,
+            );
+      } on ApiException catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(e.message)));
+        }
+      } catch (_) {}
+    }
+
+    Future<void> removeGuest(Participant p) async {
+      try {
+        await ref
+            .read(reservationsProvider.notifier)
+            .removeParticipantAsync(reservation.id, p.id);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${p.name} 게스트 등록을 취소했어요.')),
+          );
+        }
+      } on ApiException catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(e.message)));
+        }
+      } catch (_) {}
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceLowest,
@@ -124,13 +256,19 @@ class ReservationDetailPanel extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: AppImage(
-                      source: reservation.imageAsset,
-                      height: 220,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
+                  GestureDetector(
+                    onTap: () => ImageLightbox.show(
+                      context,
+                      images: [reservation.imageAsset],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: AppImage(
+                        source: reservation.imageAsset,
+                        height: 220,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -272,7 +410,19 @@ class ReservationDetailPanel extends ConsumerWidget {
                               ),
                               Expanded(
                                 child: Text(
-                                  p.isHost ? '${p.name}  ·  주최자' : p.name,
+                                  () {
+                                    final shown = p.name.trim().isNotEmpty
+                                        ? p.name
+                                        : (p.isHost &&
+                                                reservation.hostName
+                                                    .trim()
+                                                    .isNotEmpty
+                                            ? reservation.hostName
+                                            : '이름 없음');
+                                    return p.isHost
+                                        ? '$shown  ·  주최자'
+                                        : shown;
+                                  }(),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,
@@ -280,6 +430,17 @@ class ReservationDetailPanel extends ConsumerWidget {
                                   ),
                                 ),
                               ),
+                              if (p.isGuest &&
+                                  (canManage ||
+                                      (p.invitedBy != null &&
+                                          p.invitedBy == currentMemberName)))
+                                IconButton(
+                                  tooltip: '게스트 등록 취소',
+                                  visualDensity: VisualDensity.compact,
+                                  iconSize: 18,
+                                  onPressed: () => removeGuest(p),
+                                  icon: const Icon(Icons.person_remove_outlined),
+                                ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
@@ -320,31 +481,7 @@ class ReservationDetailPanel extends ConsumerWidget {
                   onPressed: (role == UserRole.membership ||
                           role == UserRole.admin ||
                           isJoined)
-                      ? () {
-                          final path = '/invite/${reservation.inviteToken}';
-                          final fullUrl = (Uri.base.scheme == 'http' ||
-                                  Uri.base.scheme == 'https')
-                              ? '${Uri.base.origin}$path'
-                              : path;
-                          Clipboard.setData(ClipboardData(text: fullUrl));
-                          final messenger = ScaffoldMessenger.of(context);
-                          messenger.hideCurrentSnackBar();
-                          final controller = messenger.showSnackBar(
-                            SnackBar(
-                              duration: const Duration(seconds: 5),
-                              content: Text('게스트 초대 링크가 복사되었습니다: $fullUrl'),
-                              action: SnackBarAction(
-                                label: '열기',
-                                onPressed: () => context.go(path),
-                              ),
-                            ),
-                          );
-                          final timer = Timer(
-                            const Duration(seconds: 5),
-                            controller.close,
-                          );
-                          controller.closed.whenComplete(timer.cancel);
-                        }
+                      ? copyInvite
                       : null,
                   icon: const Icon(Icons.link, size: 18),
                   label: const Text(
@@ -360,13 +497,7 @@ class ReservationDetailPanel extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 FilledButton(
-                  onPressed: () {
-                    ref.read(reservationsProvider.notifier).toggleJoinAsync(
-                          reservationId: reservation.id,
-                          userName: currentMemberName,
-                          userRole: role,
-                        );
-                  },
+                  onPressed: toggleJoin,
                   child: Text(isJoined ? '참가 취소' : '참가하기'),
                 ),
                 if (canManage) ...[

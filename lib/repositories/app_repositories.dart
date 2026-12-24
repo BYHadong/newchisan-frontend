@@ -211,12 +211,54 @@ class ReservationRepository {
     return Reservation.fromJson(data);
   }
 
-  Future<String?> createInvite(String reservationId) async {
+  Future<InviteLink?> createInvite(
+    String reservationId, {
+    String expiresIn = '7d',
+  }) async {
     if (!ApiConfig.enableRemoteApi) return null;
     final res = await _client.post<Map<String, dynamic>>(
       '/reservations/$reservationId/invites/',
+      data: {'expires_in': expiresIn},
     );
-    return res.data?['token']?.toString();
+    final token = res.data?['token']?.toString();
+    if (token == null || token.isEmpty) return null;
+    return InviteLink(
+      token: token,
+      expiresAt: DateTime.tryParse(res.data?['expires_at']?.toString() ?? '')
+          ?.toLocal(),
+    );
+  }
+
+  Future<List<Participant>?> cancelGuest({
+    required String token,
+    required String nickname,
+    required String pin,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.post<Map<String, dynamic>>(
+      '/invites/$token/cancel/',
+      data: {'nickname': nickname, 'pin': pin},
+      skipAuth: true,
+    );
+    final list = res.data?['participants'];
+    if (list is! List) return const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(Participant.fromJson)
+        .toList();
+  }
+
+  Future<Reservation?> removeParticipant(
+    String reservationId,
+    String participantId,
+  ) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.delete<Map<String, dynamic>>(
+      '/reservations/$reservationId/participants/$participantId/',
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return Reservation.fromJson(data);
   }
 
   Future<InviteDetails?> fetchInviteByToken(String token) async {
@@ -230,19 +272,20 @@ class ReservationRepository {
     return InviteDetails.fromJson(data);
   }
 
-  Future<Reservation?> joinAsGuest({
+  Future<InviteDetails?> joinAsGuest({
     required String token,
     required String nickname,
+    required String pin,
   }) async {
     if (!ApiConfig.enableRemoteApi) return null;
     final res = await _client.post<Map<String, dynamic>>(
       '/invites/$token/join/',
-      data: {'nickname': nickname},
+      data: {'nickname': nickname, 'pin': pin},
       skipAuth: true,
     );
     final data = res.data;
     if (data == null) return null;
-    return Reservation.fromJson(data);
+    return InviteDetails.fromJson(data);
   }
 }
 
@@ -267,12 +310,17 @@ class GoodsRepository {
     required String givenDate,
     required String receiver,
     String? receiverUserId,
+    List<String>? receiverUserIds,
     required String description,
     List<String>? photoAssets,
   }) async {
     if (!ApiConfig.enableRemoteApi) return null;
     final parsedReceiverId =
         receiverUserId != null ? int.tryParse(receiverUserId) : null;
+    final parsedIds = (receiverUserIds ?? const <String>[])
+        .map(int.tryParse)
+        .whereType<int>()
+        .toList();
     final res = await _client.post<Map<String, dynamic>>(
       '/goods/',
       data: {
@@ -281,7 +329,10 @@ class GoodsRepository {
         'giver': giver,
         'given_date': givenDate,
         'receiver': receiver,
-        if (parsedReceiverId != null) 'receiver_user_id': parsedReceiverId,
+        if (parsedIds.isNotEmpty)
+          'receiver_user_ids': parsedIds
+        else if (parsedReceiverId != null)
+          'receiver_user_ids': [parsedReceiverId],
         'description': description,
         if (photoAssets != null) 'photo_assets': photoAssets,
       },
@@ -289,6 +340,34 @@ class GoodsRepository {
     final data = res.data;
     if (data == null) return null;
     return GoodsItem.fromJson(data);
+  }
+
+  Future<GoodsItem?> update(
+    String id, {
+    required String name,
+    required String description,
+    required List<String> receiverUserIds,
+    required List<String> photoAssets,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.patch<Map<String, dynamic>>(
+      '/goods/$id/',
+      data: {
+        'name': name,
+        'description': description,
+        'receiver_user_ids':
+            receiverUserIds.map(int.tryParse).whereType<int>().toList(),
+        'photo_assets': photoAssets,
+      },
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return GoodsItem.fromJson(data);
+  }
+
+  Future<void> delete(String id) async {
+    if (!ApiConfig.enableRemoteApi) return;
+    await _client.delete<dynamic>('/goods/$id/');
   }
 
   Future<GoodsItem?> verifyReceipt(

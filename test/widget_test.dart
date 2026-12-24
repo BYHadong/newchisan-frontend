@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:newchisan_frontend/main.dart';
@@ -96,7 +96,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('모임에 초대받았어요'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), '달빛책방');
+    await tester.enterText(find.byKey(const Key('guest-nickname-field')), '달빛책방');
+    await tester.enterText(find.byKey(const Key('guest-pin-field')), '1234');
     await tester.tap(find.widgetWithText(FilledButton, '게스트로 참가하기'));
     await tester.pumpAndSettle();
     expect(find.text('참가가 완료됐어요!'), findsOneWidget);
@@ -237,8 +238,8 @@ void main() {
     await tester.enterText(fields.at(2), '@박');
     await tester.pumpAndSettle();
 
-    expect(find.text('@박지호 · #m-2'), findsOneWidget);
-    await tester.tap(find.text('@박지호 · #m-2'));
+    expect(find.text('@박지호'), findsOneWidget);
+    await tester.tap(find.text('@박지호'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('굿즈 등록하기'));

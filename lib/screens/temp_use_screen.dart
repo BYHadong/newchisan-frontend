@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../core/api_client.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/themed_pickers.dart';
 
 class TempUseListScreen extends ConsumerStatefulWidget {
   const TempUseListScreen({super.key});
@@ -265,10 +266,6 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
   @override
   Widget build(BuildContext context) {
     final isCompact = MediaQuery.sizeOf(context).width < 768;
-    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-    final wd = weekdays[_selectedDate.weekday - 1];
-    final dateText =
-        '${_selectedDate.year}년 ${_selectedDate.month}월 ${_selectedDate.day}일 ($wd)';
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
@@ -309,176 +306,44 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        '사용 날짜',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 6),
-                      InkWell(
-                        onTap: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: _selectedDate,
-                            firstDate: DateTime(2026, 1, 1),
-                            lastDate: DateTime(2027, 12, 31),
-                          );
-                          if (picked != null) {
-                            setState(() => _selectedDate = picked);
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 13,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceContainer,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.outline),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  dateText,
-                                  style: const TextStyle(fontSize: 14),
-                                ),
-                              ),
-                              const Icon(
-                                Icons.calendar_today_outlined,
-                                size: 18,
-                                color: AppColors.onSurfaceVariant,
-                              ),
-                            ],
-                          ),
-                        ),
+                      ThemedDateField(
+                        label: '사용 날짜',
+                        value: _selectedDate,
+                        firstDate: DateTime(2026, 1, 1),
+                        lastDate: DateTime(2027, 12, 31),
+                        onChanged: (picked) =>
+                            setState(() => _selectedDate = picked),
                       ),
                       const SizedBox(height: 14),
                       Row(
                         children: [
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  '시작 시간 (몇 시부터)',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                InkWell(
-                                  onTap: () async {
-                                    final picked = await showTimePicker(
-                                      context: context,
-                                      initialTime: _startTime,
-                                    );
-                                    if (picked != null) {
-                                      setState(() {
-                                        _startTime = picked;
-                                        _timeError = _isValidTimeRange()
-                                            ? null
-                                            : '종료 시간은 시작 시간보다 늦어야 해요.';
-                                      });
-                                    }
-                                  },
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 13,
-                                      vertical: 12,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.surfaceContainer,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: AppColors.outline,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            _formatTime(_startTime),
-                                            style:
-                                                const TextStyle(fontSize: 14),
-                                          ),
-                                        ),
-                                        const Icon(
-                                          Icons.access_time,
-                                          size: 18,
-                                          color: AppColors.onSurfaceVariant,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            child: ThemedTimeField(
+                              label: '시작 시간 (몇 시부터)',
+                              value: _startTime,
+                              onChanged: (picked) {
+                                setState(() {
+                                  _startTime = picked;
+                                  _timeError = _isValidTimeRange()
+                                      ? null
+                                      : '종료 시간은 시작 시간보다 늦어야 해요.';
+                                });
+                              },
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  '종료 시간 (몇 시까지)',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                InkWell(
-                                  onTap: () async {
-                                    final picked = await showTimePicker(
-                                      context: context,
-                                      initialTime: _endTime,
-                                    );
-                                    if (picked != null) {
-                                      setState(() {
-                                        _endTime = picked;
-                                        _timeError = _isValidTimeRange()
-                                            ? null
-                                            : '종료 시간은 시작 시간보다 늦어야 해요.';
-                                      });
-                                    }
-                                  },
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 13,
-                                      vertical: 12,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.surfaceContainer,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: AppColors.outline,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            _formatTime(_endTime),
-                                            style:
-                                                const TextStyle(fontSize: 14),
-                                          ),
-                                        ),
-                                        const Icon(
-                                          Icons.access_time,
-                                          size: 18,
-                                          color: AppColors.onSurfaceVariant,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            child: ThemedTimeField(
+                              label: '종료 시간 (몇 시까지)',
+                              value: _endTime,
+                              onChanged: (picked) {
+                                setState(() {
+                                  _endTime = picked;
+                                  _timeError = _isValidTimeRange()
+                                      ? null
+                                      : '종료 시간은 시작 시간보다 늦어야 해요.';
+                                });
+                              },
                             ),
                           ),
                         ],

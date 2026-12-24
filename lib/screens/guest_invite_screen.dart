@@ -1,10 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/api_client.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
+import '../widgets/image_lightbox.dart';
+
+const _guestNicknamePrefKey = 'guest_invite_nickname';
+
+/// Formats the remaining time until [expiresAt] (e.g. `남은 시간 00:04:59`).
+String formatInviteRemaining(DateTime expiresAt, DateTime now) {
+  final diff = expiresAt.difference(now);
+  if (diff.isNegative || diff == Duration.zero) return '만료됨';
+  if (diff.inHours >= 24) {
+    final days = (diff.inHours / 24).ceil();
+    return '$days일 남음';
+  }
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '남은 시간 ${two(diff.inHours)}:${two(diff.inMinutes % 60)}:${two(diff.inSeconds % 60)}';
+}
+
+String formatInviteExpiry(DateTime expiresAt) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${expiresAt.year}.${two(expiresAt.month)}.${two(expiresAt.day)} '
+      '${two(expiresAt.hour)}:${two(expiresAt.minute)}까지';
+}
 
 class GuestInviteScreen extends ConsumerStatefulWidget {
   const GuestInviteScreen({super.key, required this.token});
@@ -17,29 +43,320 @@ class GuestInviteScreen extends ConsumerStatefulWidget {
 
 class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
   final _nicknameController = TextEditingController();
+  final _pinController = TextEditingController();
   bool _submitted = false;
+  bool _submitting = false;
   String _submittedName = '';
+  String? _formError;
   Reservation? _fetchedReservation;
+  List<Participant>? _participants;
+  DateTime? _expiresAt;
+  bool _expired = false;
+  bool _invalid = false;
+  Timer? _ticker;
+  DateTime _now = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(() async {
-      try {
-        final details = await ref
-            .read(reservationRepositoryProvider)
-            .fetchInviteByToken(widget.token);
-        if (details != null && mounted) {
-          setState(() => _fetchedReservation = details.reservation);
+    _loadSavedNickname();
+    Future.microtask(_loadInvite);
+  }
+
+  Future<void> _loadSavedNickname() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_guestNicknamePrefKey);
+      if (saved != null && saved.isNotEmpty && mounted) {
+        if (_nicknameController.text.isEmpty) {
+          _nicknameController.text = saved;
         }
-      } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveNickname(String nickname) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_guestNicknamePrefKey, nickname);
+    } catch (_) {}
+  }
+
+  Future<void> _loadInvite() async {
+    try {
+      final details = await ref
+          .read(reservationRepositoryProvider)
+          .fetchInviteByToken(widget.token);
+      if (details != null && mounted) {
+        setState(() {
+          _fetchedReservation = details.reservation;
+          _participants = details.participants;
+          _expiresAt = details.expiresAt;
+          _expired = details.isExpired;
+        });
+        _startTicker();
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 410) {
+        setState(() => _expired = true);
+      } else if (e.statusCode == 404) {
+        setState(() => _invalid = true);
+      }
+    } catch (_) {}
+  }
+
+  void _startTicker() {
+    _ticker?.cancel();
+    if (_expiresAt == null || _expired) return;
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final now = DateTime.now();
+      setState(() {
+        _now = now;
+        if (!now.isBefore(_expiresAt!)) {
+          _expired = true;
+          _ticker?.cancel();
+        }
+      });
     });
   }
 
   @override
   void dispose() {
+    _ticker?.cancel();
     _nicknameController.dispose();
+    _pinController.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final nick = _nicknameController.text.trim();
+    final pin = _pinController.text.trim();
+    if (nick.isEmpty) {
+      setState(() => _formError = '닉네임을 입력해 주세요.');
+      return;
+    }
+    if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
+      setState(() => _formError = 'PIN은 숫자 4자리여야 해요.');
+      return;
+    }
+    setState(() {
+      _formError = null;
+      _submitting = true;
+    });
+    try {
+      final participants =
+          await ref.read(reservationsProvider.notifier).joinAsGuestAsync(
+                token: widget.token,
+                nickname: nick,
+                pin: pin,
+              );
+      unawaited(_saveNickname(nick));
+      if (!mounted) return;
+      setState(() {
+        _submitted = true;
+        _submittedName = nick;
+        _submitting = false;
+        if (participants.isNotEmpty) _participants = participants;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        if (e.statusCode == 410) {
+          _expired = true;
+        } else {
+          _formError = e.message;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _formError = '참가 등록에 실패했어요. 잠시 후 다시 시도해 주세요.';
+      });
+    }
+  }
+
+  Future<void> _showCancelDialog() async {
+    final nickCtrl = TextEditingController(text: _nicknameController.text);
+    final pinCtrl = TextEditingController();
+    String? error;
+    final done = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('등록 취소'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nickCtrl,
+                decoration: const InputDecoration(labelText: '닉네임'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: pinCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'PIN (숫자 4자리)',
+                  counterText: '',
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(error!, style: TextStyle(color: Colors.red.shade700)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('닫기'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final nick = nickCtrl.text.trim();
+                final pin = pinCtrl.text.trim();
+                if (nick.isEmpty || !RegExp(r'^\d{4}$').hasMatch(pin)) {
+                  setDialogState(() => error = '닉네임과 4자리 PIN을 입력해 주세요.');
+                  return;
+                }
+                try {
+                  final list = await ref
+                      .read(reservationsProvider.notifier)
+                      .cancelGuestAsync(
+                        token: widget.token,
+                        nickname: nick,
+                        pin: pin,
+                      );
+                  if (mounted) {
+                    setState(() {
+                      if (list.isNotEmpty || _participants != null) {
+                        _participants = list;
+                      }
+                      _submitted = false;
+                    });
+                  }
+                  if (ctx.mounted) Navigator.of(ctx).pop(true);
+                } on ApiException catch (e) {
+                  if (e.statusCode == 410 && mounted) {
+                    setState(() => _expired = true);
+                    if (ctx.mounted) Navigator.of(ctx).pop(false);
+                    return;
+                  }
+                  setDialogState(() => error = e.message);
+                } catch (_) {
+                  setDialogState(() => error = '등록 취소에 실패했어요.');
+                }
+              },
+              child: const Text('등록 취소하기'),
+            ),
+          ],
+        ),
+      ),
+    );
+    // Controllers are intentionally not disposed here: the dialog is still
+    // animating out and would otherwise rebuild with disposed controllers.
+    if (done == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('참가 등록을 취소했어요.'),
+          duration: Duration(seconds: 5),
+        ),
+      );
+    }
+  }
+
+  Widget _participantList(List<Participant> participants) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '참가자 ${participants.length}명',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final p in participants)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: p.isGuest
+                      ? AppColors.tertiaryContainer
+                      : AppColors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  p.isGuest
+                      ? '${p.name} · 게스트'
+                      : (p.isHost ? '${p.name} · 주최자' : p.name),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: p.isGuest
+                        ? AppColors.onTertiaryContainer
+                        : AppColors.onSecondaryContainer,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _expiryBanner() {
+    final expiresAt = _expiresAt;
+    if (_expired) {
+      return Container(
+        key: const Key('invite-expired-banner'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.red.shade50,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          '만료된 초대 링크입니다.',
+          style: TextStyle(
+            color: Colors.red.shade800,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+    if (expiresAt == null) return const SizedBox.shrink();
+    return Container(
+      key: const Key('invite-expiry-banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLowest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.timer_outlined, size: 16),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${formatInviteRemaining(expiresAt, _now)} · ${formatInviteExpiry(expiresAt)}',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -49,7 +366,10 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     final reservation = _fetchedReservation ??
         (matched.isNotEmpty
             ? matched.first
-            : (reservations.isNotEmpty ? reservations.first : null));
+            : (reservations.isNotEmpty && !_invalid
+                ? reservations.first
+                : null));
+    final participants = _participants ?? reservation?.participants ?? const [];
     final isWide = MediaQuery.sizeOf(context).width >= 900;
 
     return Scaffold(
@@ -115,322 +435,353 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
-                child: _submitted
+                child: _invalid
                     ? ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 460),
-                        child: Card(
+                        child: const Card(
                           child: Padding(
-                            padding: const EdgeInsets.all(28),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 48,
-                                  height: 48,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.tertiaryContainer,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.check_rounded,
-                                    color: AppColors.onTertiaryContainer,
-                                    size: 26,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                const Text(
-                                  '참가가 완료됐어요!',
-                                  style: TextStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '$_submittedName 님, 모임에서 만나요.',
-                                  style: const TextStyle(
-                                    color: AppColors.onSurfaceVariant,
-                                  ),
-                                ),
-                                const SizedBox(height: 18),
-                                if (reservation != null)
-                                  Container(
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.guestHeroTint,
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                          child: AppImage(
-                                            source: reservation.imageAsset,
-                                            width: 68,
-                                            height: 68,
-                                            fit: BoxFit.cover,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                reservation.title,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 15,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                reservation.fullDateTimeLabel,
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: AppColors
-                                                      .onSurfaceVariant,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: AppColors
-                                                      .tertiaryContainer,
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
-                                                ),
-                                                child: const Text(
-                                                  '게스트',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: AppColors
-                                                        .onTertiaryContainer,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                const SizedBox(height: 18),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: OutlinedButton.icon(
-                                    onPressed: () => context.go('/'),
-                                    icon:
-                                        const Icon(Icons.arrow_back, size: 16),
-                                    label: const Text('캘린더로 돌아가기'),
-                                  ),
-                                ),
-                              ],
+                            padding: EdgeInsets.all(28),
+                            child: Text(
+                              '유효하지 않은 초대 링크입니다.',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
                       )
-                    : ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 940),
-                        child: Flex(
-                          direction: isWide ? Axis.horizontal : Axis.vertical,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              flex: isWide ? 6 : 0,
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(28),
-                                decoration: BoxDecoration(
-                                  color: AppColors.guestHeroTint,
-                                  borderRadius: BorderRadius.circular(24),
+                    : _submitted
+                        ? _buildDone(reservation, participants)
+                        : _buildLanding(reservation, participants, isWide),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDone(Reservation? reservation, List<Participant> participants) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 460),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: const BoxDecoration(
+                    color: AppColors.tertiaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: AppColors.onTertiaryContainer,
+                    size: 26,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                '참가가 완료됐어요!',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '$_submittedName 님, 모임에서 만나요.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 18),
+              if (reservation != null) _reservationSummary(reservation),
+              const SizedBox(height: 14),
+              _participantList(participants),
+              const SizedBox(height: 18),
+              OutlinedButton.icon(
+                onPressed: _expired ? null : _showCancelDialog,
+                icon: const Icon(Icons.cancel_outlined, size: 16),
+                label: const Text('등록 취소'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => context.go('/'),
+                icon: const Icon(Icons.arrow_back, size: 16),
+                label: const Text('캘린더로 돌아가기'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _reservationSummary(Reservation reservation) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.guestHeroTint,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: () => ImageLightbox.show(
+              context,
+              images: [reservation.imageAsset],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: AppImage(
+                source: reservation.imageAsset,
+                width: 68,
+                height: 68,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  reservation.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  reservation.fullDateTimeLabel,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLanding(
+    Reservation? reservation,
+    List<Participant> participants,
+    bool isWide,
+  ) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 940),
+      child: Flex(
+        direction: isWide ? Axis.horizontal : Axis.vertical,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            flex: isWide ? 6 : 0,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: AppColors.guestHeroTint,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.secondaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'GUEST INVITATION',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    '모임에 초대받았어요',
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    '로그인 없이 닉네임과 PIN만으로 모임에 참가할 수 있어요.',
+                    style: TextStyle(color: AppColors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 14),
+                  _expiryBanner(),
+                  const SizedBox(height: 14),
+                  if (reservation != null)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceLowest,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppColors.outlineVariant),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              GestureDetector(
+                                onTap: () => ImageLightbox.show(
+                                  context,
+                                  images: [reservation.imageAsset],
                                 ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.secondaryContainer,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: const Text(
-                                        'GUEST INVITATION',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.onSecondaryContainer,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    const Text(
-                                      '모임에 초대받았어요',
-                                      style: TextStyle(
-                                        fontSize: 28,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    const Text(
-                                      '로그인 없이 닉네임만으로 모임에 참가할 수 있어요.',
-                                      style: TextStyle(
-                                        color: AppColors.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 20),
-                                    if (reservation != null)
-                                      Container(
-                                        padding: const EdgeInsets.all(16),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.surfaceLowest,
-                                          borderRadius:
-                                              BorderRadius.circular(18),
-                                          border: Border.all(
-                                              color: AppColors.outlineVariant),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              child: AppImage(
-                                                source: reservation.imageAsset,
-                                                width: 78,
-                                                height: 78,
-                                                fit: BoxFit.cover,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 14),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    reservation.title,
-                                                    style: const TextStyle(
-                                                      fontSize: 17,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    reservation.dateLabel,
-                                                    style: const TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color: AppColors
-                                                          .primaryStrong,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 2),
-                                                  Text(
-                                                    '주최자 ${reservation.hostName} · 참가인원 ${reservation.participants.length}명',
-                                                    style: const TextStyle(
-                                                      fontSize: 12,
-                                                      color: AppColors
-                                                          .onSurfaceVariant,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            SizedBox(
-                              width: isWide ? 24 : 0,
-                              height: isWide ? 0 : 20,
-                            ),
-                            Flexible(
-                              flex: isWide ? 4 : 0,
-                              child: Card(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(24),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      const Text(
-                                        '게스트로 참가하기',
-                                        style: TextStyle(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      const Text(
-                                        '참가자 목록에 표시될 닉네임을 입력해 주세요.',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: AppColors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 16),
-                                      const Text(
-                                        '닉네임',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      TextField(
-                                        controller: _nicknameController,
-                                        decoration: const InputDecoration(
-                                          hintText: '예: 달빛책방',
-                                          helperText:
-                                              '다른 참가자에게도 닉네임이 보여요.',
-                                        ),
-                                      ),
-                                      const SizedBox(height: 18),
-                                      FilledButton(
-                                        onPressed: () async {
-                                          final nick =
-                                              _nicknameController.text.trim();
-                                          if (nick.isEmpty) return;
-                                          await ref
-                                              .read(reservationsProvider
-                                                  .notifier)
-                                              .joinAsGuestAsync(
-                                                token: widget.token,
-                                                nickname: nick,
-                                              );
-                                          if (!mounted) return;
-                                          setState(() {
-                                            _submitted = true;
-                                            _submittedName = nick;
-                                          });
-                                        },
-                                        child: const Text('게스트로 참가하기'),
-                                      ),
-                                    ],
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: AppImage(
+                                    source: reservation.imageAsset,
+                                    width: 78,
+                                    height: 78,
+                                    fit: BoxFit.cover,
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      reservation.title,
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      reservation.dateLabel,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primaryStrong,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '주최자 ${reservation.hostName} · 참가인원 ${participants.length}명',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          _participantList(participants),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(
+            width: isWide ? 24 : 0,
+            height: isWide ? 0 : 20,
+          ),
+          Flexible(
+            flex: isWide ? 4 : 0,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      '게스트로 참가하기',
+                      style:
+                          TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      '참가자 목록에 표시될 닉네임과, 등록 취소에 사용할 PIN을 입력해 주세요.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      '닉네임',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      key: const Key('guest-nickname-field'),
+                      controller: _nicknameController,
+                      enabled: !_expired,
+                      decoration: const InputDecoration(
+                        hintText: '예: 달빛책방',
+                        helperText: '다른 참가자에게도 닉네임이 보여요.',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'PIN (숫자 4자리)',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      key: const Key('guest-pin-field'),
+                      controller: _pinController,
+                      enabled: !_expired,
+                      obscureText: true,
+                      keyboardType: TextInputType.number,
+                      maxLength: 4,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        hintText: '0000',
+                        counterText: '',
+                        helperText: '등록을 취소할 때 필요해요. 잊지 마세요!',
+                      ),
+                    ),
+                    if (_formError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _formError!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.red.shade700,
                         ),
                       ),
+                    ],
+                    const SizedBox(height: 18),
+                    FilledButton(
+                      onPressed: (_expired || _submitting) ? null : _submit,
+                      child: Text(_expired ? '만료된 링크' : '게스트로 참가하기'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: _expired ? null : _showCancelDialog,
+                      child: const Text('등록 취소'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

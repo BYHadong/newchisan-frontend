@@ -10,7 +10,9 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
+import '../widgets/image_lightbox.dart';
 import '../widgets/photo_drop_zone.dart';
+import '../widgets/themed_pickers.dart';
 
 class ReservationCreateScreen extends ConsumerStatefulWidget {
   const ReservationCreateScreen({
@@ -108,9 +110,6 @@ class _ReservationCreateScreenState
     }
   }
 
-  String _formatTime(TimeOfDay t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-
   Future<void> _uploadBytes(Uint8List bytes, String filename) async {
     if (!mounted) return;
     setState(() => _isUploading = true);
@@ -187,9 +186,6 @@ class _ReservationCreateScreenState
         ),
       );
     }
-
-    final dateText =
-        '${_selectedDate.year}년 ${_selectedDate.month}월 ${_selectedDate.day}일';
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
@@ -319,9 +315,15 @@ class _ReservationCreateScreenState
                                     : Stack(
                                         fit: StackFit.expand,
                                         children: [
-                                          AppImage(
-                                            source: _selectedAsset,
-                                            fit: BoxFit.cover,
+                                          GestureDetector(
+                                            onTap: () => ImageLightbox.show(
+                                              context,
+                                              images: [_selectedAsset],
+                                            ),
+                                            child: AppImage(
+                                              source: _selectedAsset,
+                                              fit: BoxFit.cover,
+                                            ),
                                           ),
                                           Positioned(
                                             top: 6,
@@ -344,55 +346,31 @@ class _ReservationCreateScreenState
                                 children: [
                                   SizedBox(
                                     width: isCompact ? double.infinity : 200,
-                                    child: _PickerField(
+                                    child: ThemedDateField(
                                       label: '날짜',
-                                      icon: Icons.calendar_today_outlined,
-                                      value: dateText,
-                                      onTap: () async {
-                                        final picked = await showDatePicker(
-                                          context: context,
-                                          initialDate: _selectedDate,
-                                          firstDate: DateTime(2026, 1, 1),
-                                          lastDate: DateTime(2027, 12, 31),
-                                        );
-                                        if (picked != null) {
-                                          setState(() => _selectedDate = picked);
-                                        }
-                                      },
+                                      value: _selectedDate,
+                                      firstDate: DateTime(2026, 1, 1),
+                                      lastDate: DateTime(2027, 12, 31),
+                                      onChanged: (picked) =>
+                                          setState(() => _selectedDate = picked),
                                     ),
                                   ),
                                   SizedBox(
                                     width: isCompact ? 150 : 160,
-                                    child: _PickerField(
+                                    child: ThemedTimeField(
                                       label: '시작 시간',
-                                      icon: Icons.schedule,
-                                      value: _formatTime(_startTime),
-                                      onTap: () async {
-                                        final picked = await showTimePicker(
-                                          context: context,
-                                          initialTime: _startTime,
-                                        );
-                                        if (picked != null) {
-                                          setState(() => _startTime = picked);
-                                        }
-                                      },
+                                      value: _startTime,
+                                      onChanged: (picked) =>
+                                          setState(() => _startTime = picked),
                                     ),
                                   ),
                                   SizedBox(
                                     width: isCompact ? 150 : 160,
-                                    child: _PickerField(
+                                    child: ThemedTimeField(
                                       label: '종료 시간',
-                                      icon: Icons.schedule,
-                                      value: _formatTime(_endTime),
-                                      onTap: () async {
-                                        final picked = await showTimePicker(
-                                          context: context,
-                                          initialTime: _endTime,
-                                        );
-                                        if (picked != null) {
-                                          setState(() => _endTime = picked);
-                                        }
-                                      },
+                                      value: _endTime,
+                                      onChanged: (picked) =>
+                                          setState(() => _endTime = picked),
                                     ),
                                   ),
                                 ],
@@ -476,6 +454,16 @@ class _ReservationCreateScreenState
                                                           _selectedAsset,
                                                     );
                                               } else {
+                                                final currentUser = ref.read(
+                                                  currentUserProvider,
+                                                );
+                                                final resolvedHost =
+                                                    currentUser.name
+                                                            .trim()
+                                                            .isNotEmpty
+                                                        ? currentUser.name
+                                                            .trim()
+                                                        : '호스트';
                                                 final newId = await ref
                                                     .read(reservationsProvider
                                                         .notifier)
@@ -490,10 +478,7 @@ class _ReservationCreateScreenState
                                                       imageAsset:
                                                           _selectedAsset,
                                                       maxParticipants: 10,
-                                                      hostName: ref
-                                                          .read(
-                                                              currentUserProvider)
-                                                          .name,
+                                                      hostName: resolvedHost,
                                                     );
                                                 ref
                                                     .read(
@@ -596,59 +581,6 @@ class _ReservationCreateScreenState
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PickerField extends StatelessWidget {
-  const _PickerField({
-    required this.label,
-    required this.icon,
-    required this.value,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final String value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 6),
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceContainer,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.outline),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, size: 17, color: AppColors.onSurfaceVariant),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    value,
-                    style: const TextStyle(fontSize: 14),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

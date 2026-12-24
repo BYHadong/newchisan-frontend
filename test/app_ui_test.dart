@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:newchisan_frontend/core/api_client.dart';
@@ -6,8 +6,12 @@ import 'package:newchisan_frontend/main.dart';
 import 'package:newchisan_frontend/models/models.dart';
 import 'package:newchisan_frontend/repositories/app_repositories.dart';
 import 'package:newchisan_frontend/router/app_router.dart';
+import 'package:newchisan_frontend/screens/guest_invite_screen.dart';
 import 'package:newchisan_frontend/screens/reservation_detail_screen.dart';
 import 'package:newchisan_frontend/state/app_state.dart';
+import 'package:newchisan_frontend/widgets/app_image.dart';
+import 'package:newchisan_frontend/widgets/image_lightbox.dart';
+import 'package:newchisan_frontend/widgets/reservation_detail_panel.dart';
 
 class _FakeReservationRepository extends ReservationRepository {
   _FakeReservationRepository({this.detailToReturn, this.shouldThrow = false})
@@ -110,7 +114,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('게스트 초대 링크 복사'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '링크 복사'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('게스트 초대 링크가 복사되었습니다:'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 5));
@@ -237,5 +244,133 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('시작 시간 (몇 시부터)'), findsOneWidget);
     expect(find.text('종료 시간 (몇 시까지)'), findsOneWidget);
+  });
+
+  test('Invite expiry helpers format remaining time and absolute expiry', () {
+    final expiry = DateTime(2026, 12, 24, 10, 30);
+    expect(
+      formatInviteRemaining(
+          expiry, expiry.subtract(const Duration(minutes: 4, seconds: 59))),
+      '남은 시간 00:04:59',
+    );
+    expect(
+      formatInviteRemaining(
+          expiry, expiry.subtract(const Duration(days: 6, hours: 2))),
+      '7일 남음',
+    );
+    expect(formatInviteRemaining(expiry, expiry), '만료됨');
+    expect(formatInviteExpiry(expiry), '2026.12.24 10:30까지');
+  });
+
+  testWidgets(
+      'Guest invite requires 4-digit PIN, lists participants, and cancels with nickname+PIN',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/invite/autumn-book-1114');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('참가자 4명'), findsWidgets);
+
+    await tester.enterText(
+        find.byKey(const Key('guest-nickname-field')), '달빛책방');
+    await tester.enterText(find.byKey(const Key('guest-pin-field')), '12');
+    await tester.tap(find.widgetWithText(FilledButton, '게스트로 참가하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('PIN은 숫자 4자리여야 해요.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('guest-pin-field')), '1234');
+    await tester.tap(find.widgetWithText(FilledButton, '게스트로 참가하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('참가가 완료됐어요!'), findsOneWidget);
+    expect(find.textContaining('달빛책방 · 게스트'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '등록 취소'));
+    await tester.pumpAndSettle();
+    final dialogFields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(dialogFields.at(1), '9999');
+    await tester.tap(find.text('등록 취소하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('닉네임 또는 PIN이 올바르지 않습니다.'), findsOneWidget);
+
+    await tester.enterText(dialogFields.at(1), '1234');
+    await tester.tap(find.text('등록 취소하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('모임에 초대받았어요'), findsOneWidget);
+    expect(find.textContaining('달빛책방 · 게스트'), findsNothing);
+  });
+
+  testWidgets('Schedule filter dialog filters by status and shows badge',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    expect(find.text('예약 6개'), findsOneWidget);
+    await tester.tap(find.byTooltip('일정 필터'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, '마감'));
+    await tester.tap(find.widgetWithText(FilledButton, '적용'));
+    await tester.pumpAndSettle();
+    expect(find.text('예약 0개'), findsOneWidget);
+  });
+
+  testWidgets('Join -> cancel -> join again does not duplicate participants',
+      (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(NewchisanApp)));
+    final notifier = container.read(reservationsProvider.notifier);
+
+    int mine() => container
+        .read(reservationsProvider)
+        .firstWhere((r) => r.id == 'res-1')
+        .participants
+        .where((p) => p.name == '최하늘')
+        .length;
+
+    await tester.runAsync(() async {
+      for (final expected in [1, 0, 1]) {
+        await notifier.toggleJoinAsync(
+          reservationId: 'res-1',
+          userName: '최하늘',
+          userRole: UserRole.membership,
+          userId: 'm-1',
+        );
+        expect(mine(), expected);
+      }
+    });
+  });
+
+  testWidgets('Reservation cover image opens ImageLightbox', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    final panelImage = find.descendant(
+      of: find.byType(ReservationDetailPanel),
+      matching: find.byType(AppImage),
+    );
+    await tester.tap(panelImage.first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ImageLightbox), findsOneWidget);
   });
 }

@@ -37,7 +37,7 @@ class Participant {
 
   factory Participant.fromJson(Map<String, dynamic> json) {
     final typeStr = (json['participant_type'] ?? 'MEMBER').toString();
-    final role = typeStr == 'GUEST'
+    final role = (typeStr == 'GUEST' || json['is_guest'] == true)
         ? ParticipantRole.guest
         : (json['is_membership'] == true
             ? ParticipantRole.membership
@@ -45,7 +45,11 @@ class Participant {
     return Participant(
       id: (json['id'] ?? '').toString(),
       userId: json['user_id']?.toString(),
-      name: (json['guest_nickname'] ?? json['user_nickname'] ?? json['name'] ?? '')
+      name: (json['nickname'] ??
+              json['guest_nickname'] ??
+              json['user_nickname'] ??
+              json['name'] ??
+              '')
           .toString(),
       role: role,
       isHost: json['is_host'] == true,
@@ -153,25 +157,49 @@ class Reservation {
   }
 }
 
+class InviteLink {
+  const InviteLink({required this.token, this.expiresAt});
+
+  final String token;
+  final DateTime? expiresAt;
+}
+
 class InviteDetails {
   const InviteDetails({
     required this.token,
     required this.inviterName,
     required this.reservation,
+    this.participants = const [],
+    this.expiresAt,
+    this.isExpired = false,
   });
 
   final String token;
   final String inviterName;
   final Reservation reservation;
+  final List<Participant> participants;
+  final DateTime? expiresAt;
+  final bool isExpired;
 
   factory InviteDetails.fromJson(Map<String, dynamic> json) {
     final reservationJson = json['reservation'] is Map<String, dynamic>
         ? json['reservation'] as Map<String, dynamic>
         : <String, dynamic>{};
+    final reservation = Reservation.fromJson(reservationJson);
+    final rawParticipants = json['participants'] is List
+        ? (json['participants'] as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .map(Participant.fromJson)
+            .toList()
+        : reservation.participants;
     return InviteDetails(
       token: (json['token'] ?? '').toString(),
       inviterName: (json['inviter_name'] ?? '').toString(),
-      reservation: Reservation.fromJson(reservationJson),
+      reservation: reservation,
+      participants: rawParticipants,
+      expiresAt: DateTime.tryParse(json['expires_at']?.toString() ?? '')
+          ?.toLocal(),
+      isExpired: json['is_expired'] == true,
     );
   }
 }
@@ -206,6 +234,15 @@ class MentionUser {
   }
 }
 
+class GoodsReceiver {
+  const GoodsReceiver({required this.id, required this.nickname});
+
+  final String id;
+  final String nickname;
+
+  String get handle => '@$nickname';
+}
+
 class GoodsItem {
   const GoodsItem({
     required this.id,
@@ -215,6 +252,7 @@ class GoodsItem {
     required this.givenDate,
     required this.receiver,
     this.receiverUserId,
+    this.receivers = const [],
     this.createdById,
     this.createdAt,
     required this.receivedDate,
@@ -231,6 +269,7 @@ class GoodsItem {
   final String givenDate;
   final String receiver;
   final String? receiverUserId;
+  final List<GoodsReceiver> receivers;
   final String? createdById;
   final String? createdAt;
   final String receivedDate;
@@ -239,9 +278,28 @@ class GoodsItem {
   final String? verificationPhotoAsset;
   final bool isReceived;
 
+  List<String> get receiverNames {
+    if (receivers.isNotEmpty) return receivers.map((r) => r.nickname).toList();
+    return receiver
+        .split(',')
+        .map((e) => e.trim().replaceFirst(RegExp(r'^@+'), '').trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
   String get receiverHandle {
-    final clean = receiver.trim().replaceFirst(RegExp(r'^@+'), '');
-    return clean.isEmpty ? '-' : '@$clean';
+    final names = receiverNames;
+    return names.isEmpty ? '-' : names.map((n) => '@$n').join(', ');
+  }
+
+  bool isReceiverUser(String userId, String nickname) {
+    if (receivers.isNotEmpty) {
+      return receivers.any((r) => r.id == userId);
+    }
+    final single = receiverUserId?.trim() ?? '';
+    if (single.isNotEmpty) return single == userId;
+    final clean = nickname.trim().replaceFirst(RegExp(r'^@+'), '');
+    return clean.isNotEmpty && receiverNames.contains(clean);
   }
 
   String get giverHandle {
@@ -252,23 +310,33 @@ class GoodsItem {
   String get coverPhoto => photoAssets.isNotEmpty ? photoAssets.first : '';
 
   GoodsItem copyWith({
+    String? name,
+    String? description,
+    List<String>? photoAssets,
+    List<GoodsReceiver>? receivers,
     String? receivedDate,
     String? verificationPhotoAsset,
     bool? isReceived,
   }) {
+    final nextReceivers = receivers ?? this.receivers;
     return GoodsItem(
       id: id,
-      name: name,
+      name: name ?? this.name,
       meetingTag: meetingTag,
       giver: giver,
       givenDate: givenDate,
-      receiver: receiver,
-      receiverUserId: receiverUserId,
+      receiver: receivers == null
+          ? receiver
+          : nextReceivers.map((r) => r.nickname).join(', '),
+      receiverUserId: receivers == null
+          ? receiverUserId
+          : (nextReceivers.isEmpty ? null : nextReceivers.first.id),
+      receivers: nextReceivers,
       createdById: createdById,
       createdAt: createdAt,
       receivedDate: receivedDate ?? this.receivedDate,
-      description: description,
-      photoAssets: photoAssets,
+      description: description ?? this.description,
+      photoAssets: photoAssets ?? this.photoAssets,
       verificationPhotoAsset:
           verificationPhotoAsset ?? this.verificationPhotoAsset,
       isReceived: isReceived ?? this.isReceived,
@@ -284,6 +352,13 @@ class GoodsItem {
       givenDate: (json['given_date'] ?? '').toString(),
       receiver: (json['receiver'] ?? '').toString(),
       receiverUserId: json['receiver_user_id']?.toString(),
+      receivers: (json['receivers'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((r) => GoodsReceiver(
+                id: (r['id'] ?? '').toString(),
+                nickname: (r['nickname'] ?? '').toString(),
+              ))
+          .toList(),
       createdById: (json['created_by_id'] ?? json['createdById'])?.toString(),
       createdAt: (json['created_at'] ?? json['createdAt'])?.toString(),
       receivedDate: (json['received_date'] ?? '미수령').toString(),
