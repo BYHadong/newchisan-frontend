@@ -179,4 +179,36 @@ void main() {
     expect(find.text('미리보기 등급 전환'), findsNothing);
     expect(find.text('운영자로 보기'), findsNothing);
   });
+
+  testWidgets(
+      'MyPageScreen shows pending goods to receive for current user and navigates to verify',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    final element = tester.element(find.byType(NewchisanApp));
+    final container = ProviderScope.containerOf(element);
+    container.read(goodsProvider.notifier).addGoods(
+          name: '봄맞이 엽서 세트',
+          giver: '김서윤',
+          receiver: '최하늘',
+          description: '사물함에 넣어두었어요.',
+        );
+
+    appRouter.go('/me');
+    await tester.pumpAndSettle();
+
+    expect(find.text('수령해야 할 굿즈'), findsOneWidget);
+    expect(find.text('1건'), findsOneWidget);
+    expect(find.text('봄맞이 엽서 세트'), findsOneWidget);
+
+    await tester.tap(find.text('수령 인증'));
+    await tester.pumpAndSettle();
+    expect(find.text('수령 인증'), findsOneWidget);
+    expect(find.text('수령 완료하기'), findsOneWidget);
+  });
 }

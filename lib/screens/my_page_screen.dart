@@ -5,14 +5,37 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
 
-class MyPageScreen extends ConsumerWidget {
+class MyPageScreen extends ConsumerStatefulWidget {
   const MyPageScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyPageScreen> createState() => _MyPageScreenState();
+}
+
+class _MyPageScreenState extends ConsumerState<MyPageScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) {
+        ref.read(reservationsProvider.notifier).refreshFromApi();
+        ref.read(goodsProvider.notifier).refreshFromApi();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final role = ref.watch(roleProvider);
     final reservations = ref.watch(reservationsProvider);
+    final goods = ref.watch(goodsProvider);
+    final pendingGoods = goods
+        .where((g) =>
+            !g.isReceived &&
+            user.name.trim().isNotEmpty &&
+            g.receiver.trim() == user.name.trim())
+        .toList();
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final isCompact = MediaQuery.sizeOf(context).width < 768;
 
@@ -43,7 +66,7 @@ class MyPageScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               const Text(
-                '내 등급과 모임 일정을 한곳에서 관리하세요.',
+                '내 등급과 모임 일정, 수령할 굿즈를 한곳에서 관리하세요.',
                 style: TextStyle(color: AppColors.onSurfaceVariant),
               ),
               const SizedBox(height: 20),
@@ -115,6 +138,103 @@ class MyPageScreen extends ConsumerWidget {
                       label: const Text('로그아웃'),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            '수령해야 할 굿즈',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: pendingGoods.isNotEmpty
+                                  ? AppColors.tertiaryContainer
+                                  : AppColors.secondaryContainer,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${pendingGoods.length}건',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: pendingGoods.isNotEmpty
+                                    ? AppColors.onTertiaryContainer
+                                    : AppColors.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () => context.go('/goods'),
+                            icon: const Icon(
+                              Icons.assignment_outlined,
+                              size: 16,
+                            ),
+                            label: const Text('굿즈대장 전체보기'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (pendingGoods.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            '수령 대기 중인 굿즈가 없어요.',
+                            style: TextStyle(color: AppColors.onSurfaceVariant),
+                          ),
+                        )
+                      else
+                        ...pendingGoods.map(
+                          (g) => ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: AppImage(
+                                source: g.photoAssets.isNotEmpty
+                                    ? g.photoAssets.first
+                                    : 'assets/images/event_book.png',
+                                width: 48,
+                                height: 48,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            title: Text(
+                              g.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle:
+                                Text('전달자 ${g.giver} · 전달일 ${g.givenDate}'),
+                            trailing: FilledButton.icon(
+                              onPressed: () =>
+                                  context.go('/goods/${g.id}/verify'),
+                              icon: const Icon(
+                                Icons.camera_alt_outlined,
+                                size: 16,
+                              ),
+                              label: const Text('수령 인증'),
+                            ),
+                            onTap: () => context.go('/goods/${g.id}/verify'),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
