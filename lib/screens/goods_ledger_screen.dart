@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,8 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
+import '../widgets/drop_paste_listener.dart';
+import '../widgets/photo_drop_zone.dart';
 
 class GoodsLedgerScreen extends ConsumerStatefulWidget {
   const GoodsLedgerScreen({super.key});
@@ -240,7 +243,7 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
                                               borderRadius:
                                                   BorderRadius.circular(10),
                                               child: AppImage(
-                                                source: item.photoAssets.first,
+                                                source: item.coverPhoto,
                                                 width: 48,
                                                 height: 48,
                                                 fit: BoxFit.cover,
@@ -454,25 +457,42 @@ class _GoodsDetailCard extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 10),
-                        Row(
-                          children: item.photoAssets
-                              .map(
-                                (asset) => Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(14),
-                                      child: AppImage(
-                                        source: asset,
-                                        height: 170,
-                                        fit: BoxFit.cover,
+                        if (item.photoAssets.isEmpty)
+                          Container(
+                            height: 120,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceContainer,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Text(
+                              '등록된 사진이 없어요.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        else
+                          Row(
+                            children: item.photoAssets
+                                .map(
+                                  (asset) => Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: AppImage(
+                                          source: asset,
+                                          height: 170,
+                                          fit: BoxFit.cover,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              )
-                              .toList(),
-                        ),
+                                )
+                                .toList(),
+                          ),
                         const SizedBox(height: 12),
                         Text(
                           item.description,
@@ -584,30 +604,39 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
     }
   }
 
+  Future<void> _uploadMany(Iterable<DroppedImage> images) async {
+    final list = images.take(4 - _uploadedPhotos.length).toList();
+    if (list.isEmpty) return;
+    setState(() => _isUploading = true);
+    final uploaded = <String>[];
+    for (final img in list) {
+      String? url;
+      try {
+        url = await ref.read(uploadRepositoryProvider).uploadImage(
+              bytes: img.bytes,
+              filename: img.name,
+            );
+      } catch (_) {}
+      uploaded.add(url ?? 'data:image/jpeg;base64,${base64Encode(img.bytes)}');
+    }
+    if (mounted) {
+      setState(() {
+        _uploadedPhotos.addAll(uploaded);
+        _isUploading = false;
+      });
+    }
+  }
+
   Future<void> _pickAndUploadPhotos() async {
     try {
       final picker = ImagePicker();
       final files = await picker.pickMultiImage();
       if (files.isEmpty) return;
-      setState(() => _isUploading = true);
-      final uploaded = <String>[];
-      for (final file in files.take(4)) {
-        final bytes = await file.readAsBytes();
-        String? url;
-        try {
-          url = await ref.read(uploadRepositoryProvider).uploadImage(
-                bytes: bytes,
-                filename: file.name,
-              );
-        } catch (_) {}
-        uploaded.add(url ?? 'data:image/jpeg;base64,${base64Encode(bytes)}');
+      final items = <DroppedImage>[];
+      for (final file in files.take(4 - _uploadedPhotos.length)) {
+        items.add((bytes: await file.readAsBytes(), name: file.name));
       }
-      if (mounted) {
-        setState(() {
-          _uploadedPhotos.addAll(uploaded);
-          _isUploading = false;
-        });
-      }
+      await _uploadMany(items);
     } catch (_) {
       if (mounted) {
         setState(() => _isUploading = false);
@@ -685,48 +714,55 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            Row(
-                              children: (_uploadedPhotos.isNotEmpty
-                                      ? _uploadedPhotos
-                                      : const [
-                                          'assets/images/event_book.png',
-                                          'assets/images/event_study.png',
-                                        ])
-                                  .take(3)
-                                  .map(
-                                    (src) => Expanded(
-                                      child: Padding(
-                                        padding:
-                                            const EdgeInsets.only(right: 8),
-                                        child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                          child: AppImage(
-                                            source: src,
-                                            height: 110,
-                                            fit: BoxFit.cover,
+                            PhotoDropZone(
+                              busy: _isUploading,
+                              height: 150,
+                              onPickTap: _pickAndUploadPhotos,
+                              onImages: (imgs) => _uploadMany(imgs),
+                            ),
+                            if (_uploadedPhotos.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: List.generate(
+                                  _uploadedPhotos.length,
+                                  (idx) => Stack(
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: AppImage(
+                                          source: _uploadedPhotos[idx],
+                                          width: 72,
+                                          height: 72,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 2,
+                                        right: 2,
+                                        child: InkWell(
+                                          onTap: () => setState(() =>
+                                              _uploadedPhotos.removeAt(idx)),
+                                          child: Container(
+                                            padding: const EdgeInsets.all(2),
+                                            decoration: const BoxDecoration(
+                                              color: Colors.black54,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(
+                                              Icons.close,
+                                              size: 14,
+                                              color: Colors.white,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                            const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              onPressed:
-                                  _isUploading ? null : _pickAndUploadPhotos,
-                              icon: _isUploading
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.attach_file, size: 16),
-                              label: Text(_isUploading ? '업로드 중...' : '파일 첨부'),
-                            ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1029,11 +1065,8 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
                                                       resolvedUser?.id,
                                                   description:
                                                       _descCtrl.text.trim(),
-                                                  photoAssets: _uploadedPhotos
-                                                          .isNotEmpty
-                                                      ? List<String>.from(
-                                                          _uploadedPhotos)
-                                                      : null,
+                                                  photoAssets: List<String>.from(
+                                                      _uploadedPhotos),
                                                 );
                                             if (context.mounted) {
                                               context.go('/goods');
@@ -1087,28 +1120,32 @@ class _GoodsVerifyScreenState extends ConsumerState<GoodsVerifyScreen> {
   bool _isUploading = false;
   bool _isSubmitting = false;
 
+  Future<void> _uploadVerification(Uint8List bytes, String filename) async {
+    if (!mounted) return;
+    setState(() => _isUploading = true);
+    String? url;
+    try {
+      url = await ref.read(uploadRepositoryProvider).uploadImage(
+            bytes: bytes,
+            filename: filename,
+          );
+    } catch (_) {}
+    final resolved = url ?? 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    if (mounted) {
+      setState(() {
+        _verificationPhotoUrl = resolved;
+        _isUploading = false;
+      });
+    }
+  }
+
   Future<void> _pickAndUploadPhoto() async {
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(source: ImageSource.gallery);
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
-      if (!mounted) return;
-      setState(() => _isUploading = true);
-      String? url;
-      try {
-        url = await ref.read(uploadRepositoryProvider).uploadImage(
-              bytes: bytes,
-              filename: picked.name,
-            );
-      } catch (_) {}
-      final resolved = url ?? 'data:image/jpeg;base64,${base64Encode(bytes)}';
-      if (mounted) {
-        setState(() {
-          _verificationPhotoUrl = resolved;
-          _isUploading = false;
-        });
-      }
+      await _uploadVerification(bytes, picked.name);
     } catch (_) {
       if (mounted) {
         setState(() => _isUploading = false);
@@ -1179,7 +1216,7 @@ class _GoodsVerifyScreenState extends ConsumerState<GoodsVerifyScreen> {
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
                                   child: AppImage(
-                                    source: item.photoAssets.first,
+                                    source: item.coverPhoto,
                                     width: 56,
                                     height: 56,
                                     fit: BoxFit.cover,
@@ -1244,32 +1281,18 @@ class _GoodsVerifyScreenState extends ConsumerState<GoodsVerifyScreen> {
                                 ),
                               ),
                               const SizedBox(height: 10),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: AppImage(
-                                  source: _verificationPhotoUrl ??
-                                      item.photoAssets.first,
-                                  height: 160,
-                                  width: 220,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              OutlinedButton.icon(
-                                onPressed:
-                                    _isUploading ? null : _pickAndUploadPhoto,
-                                icon: _isUploading
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Icon(Icons.add_a_photo_outlined,
-                                        size: 16),
-                                label: Text(
-                                    _isUploading ? '업로드 중...' : '인증 사진 첨부'),
+                              PhotoDropZone(
+                                busy: _isUploading,
+                                height: 160,
+                                onPickTap: _pickAndUploadPhoto,
+                                onImages: (imgs) => _uploadVerification(
+                                    imgs.first.bytes, imgs.first.name),
+                                preview: _verificationPhotoUrl == null
+                                    ? null
+                                    : AppImage(
+                                        source: _verificationPhotoUrl!,
+                                        fit: BoxFit.cover,
+                                      ),
                               ),
                               const SizedBox(height: 16),
                               Row(
@@ -1473,7 +1496,7 @@ class GoodsCompleteScreen extends ConsumerWidget {
                                 borderRadius: BorderRadius.circular(14),
                                 child: AppImage(
                                   source: item.verificationPhotoAsset ??
-                                      item.photoAssets.first,
+                                      item.coverPhoto,
                                   height: 180,
                                   width: double.infinity,
                                   fit: BoxFit.cover,

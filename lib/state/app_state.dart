@@ -561,7 +561,7 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
     required String notice,
     required String hostName,
     int maxParticipants = 10,
-    String imageAsset = 'assets/images/event_book.png',
+    String imageAsset = '',
   }) async {
     try {
       final created = await ref.read(reservationRepositoryProvider).create(
@@ -654,7 +654,11 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
   Future<void> deleteReservationAsync(String reservationId) async {
     try {
       await ref.read(reservationRepositoryProvider).delete(reservationId);
-    } catch (_) {}
+    } on ApiException {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    }
     deleteReservation(reservationId);
   }
 
@@ -773,6 +777,7 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
     required String receiver,
     String? receiverUserId,
     required String description,
+    List<String>? photoAssets,
   }) {
     final now = DateTime.now();
     final dateStr =
@@ -788,10 +793,7 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
       receiverUserId: receiverUserId,
       receivedDate: '미수령',
       description: description.isEmpty ? '사진에서 굿즈 상태를 확인해 주세요.' : description,
-      photoAssets: const [
-        'assets/images/event_book.png',
-        'assets/images/event_coffee.png',
-      ],
+      photoAssets: photoAssets ?? const [],
     );
     state = [item, ...state];
   }
@@ -864,6 +866,7 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
       receiver: cleanReceiver,
       receiverUserId: receiverUserId,
       description: description,
+      photoAssets: photoAssets,
     );
   }
 

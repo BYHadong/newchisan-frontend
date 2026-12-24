@@ -245,6 +245,8 @@ class GoodsItem {
     return clean.isEmpty ? '-' : '@$clean';
   }
 
+  String get coverPhoto => photoAssets.isNotEmpty ? photoAssets.first : '';
+
   GoodsItem copyWith({
     String? receivedDate,
     String? verificationPhotoAsset,
@@ -278,8 +280,7 @@ class GoodsItem {
       receiverUserId: json['receiver_user_id']?.toString(),
       receivedDate: (json['received_date'] ?? '미수령').toString(),
       description: (json['description'] ?? '').toString(),
-      photoAssets: (json['photo_assets'] as List<dynamic>? ??
-              const ['assets/images/event_book.png'])
+      photoAssets: (json['photo_assets'] as List<dynamic>? ?? const [])
           .map((e) => e.toString())
           .toList(),
       verificationPhotoAsset: json['verification_photo_asset']?.toString(),
@@ -365,15 +366,6 @@ class MemberRecord {
     );
   }
 }
-
-const kEventPhotoPresets = <({String label, String asset})>[
-  (label: '독서 모임', asset: 'assets/images/event_book.png'),
-  (label: '저녁 러닝', asset: 'assets/images/event_running.png'),
-  (label: '스터디', asset: 'assets/images/event_study.png'),
-  (label: '커피', asset: 'assets/images/event_coffee.png'),
-  (label: '영화', asset: 'assets/images/event_movie.png'),
-  (label: '사진 산책', asset: 'assets/images/event_photo.png'),
-];
 
 class AppUser {
   const AppUser({

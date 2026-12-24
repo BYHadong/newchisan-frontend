@@ -240,4 +240,89 @@ void main() {
     expect(find.text('응원 슬로건'), findsWidgets);
     expect(find.text('@박지호'), findsWidgets);
   });
+
+  testWidgets(
+      'Reservation detail shows edit/delete for admin and deletes after confirm',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    final element = tester.element(find.byType(NewchisanApp));
+    final container = ProviderScope.containerOf(element);
+    container.read(roleProvider.notifier).setRole(UserRole.admin);
+
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    expect(find.text('수정'), findsOneWidget);
+    expect(find.text('삭제'), findsOneWidget);
+
+    await tester.tap(find.text('삭제'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '삭제하기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('가을 독서 모임'), findsNothing);
+  });
+
+  testWidgets('Reservation detail hides edit/delete for non-host member',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    expect(find.text('삭제'), findsNothing);
+  });
+
+  testWidgets('Admin console shows distinct membership badges',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    final element = tester.element(find.byType(NewchisanApp));
+    final container = ProviderScope.containerOf(element);
+    container.read(roleProvider.notifier).setRole(UserRole.admin);
+
+    appRouter.go('/admin');
+    await tester.pumpAndSettle();
+
+    expect(find.text('멤버십 해제'), findsOneWidget);
+    expect(find.text('멤버십 부여'), findsOneWidget);
+    expect(find.text('운영자'), findsWidgets);
+  });
+
+  testWidgets('Photo drop zone shows drag/paste guide and no sample photos',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/goods/new');
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('드래그하거나 붙여넣기'), findsOneWidget);
+    expect(find.image(const AssetImage('assets/images/event_book.png')),
+        findsNothing);
+
+    appRouter.go('/reservations/new');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('드래그하거나 붙여넣기'), findsOneWidget);
+  });
 }

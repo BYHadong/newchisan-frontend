@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/api_client.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -23,6 +24,55 @@ class ReservationDetailPanel extends ConsumerWidget {
     final isJoined = reservation.participants.any(
       (p) => !p.isGuest && p.name == currentMemberName,
     );
+    final canManage = role == UserRole.admin ||
+        (currentUser.id.isNotEmpty && reservation.hostId == currentUser.id) ||
+        ((reservation.hostId == null || reservation.hostId!.isEmpty) &&
+            reservation.hostName == currentUser.name);
+
+    Future<void> confirmDelete() async {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('예약을 삭제할까요?'),
+          content: const Text('삭제한 예약은 되돌릴 수 없어요.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('삭제하기'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+      try {
+        await ref
+            .read(reservationsProvider.notifier)
+            .deleteReservationAsync(reservation.id);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('예약을 삭제했어요.')),
+        );
+        if (GoRouterState.of(context).uri.path.startsWith('/reservations/')) {
+          context.go('/');
+        }
+      } on ApiException catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.message)),
+          );
+        }
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('예약을 삭제하지 못했습니다.')),
+          );
+        }
+      }
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -307,6 +357,32 @@ class ReservationDetailPanel extends ConsumerWidget {
                   },
                   child: Text(isJoined ? '참가 취소' : '참가하기'),
                 ),
+                if (canManage) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              context.go('/reservations/new?edit=${reservation.id}'),
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: const Text('수정'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: confirmDelete,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.red.shade700,
+                          ),
+                          icon: const Icon(Icons.delete_outline, size: 16),
+                          label: const Text('삭제'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

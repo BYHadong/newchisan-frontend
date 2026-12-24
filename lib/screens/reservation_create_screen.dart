@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
+import '../widgets/photo_drop_zone.dart';
 
 class ReservationCreateScreen extends ConsumerStatefulWidget {
   const ReservationCreateScreen({
@@ -35,10 +37,38 @@ class _ReservationCreateScreenState
       ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 14);
   TimeOfDay _startTime = const TimeOfDay(hour: 14, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 16, minute: 0);
-  String _selectedAsset = kEventPhotoPresets.first.asset;
+  String _selectedAsset = '';
   bool _initialized = false;
+  bool _loadingEdit = false;
   bool _isUploading = false;
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initFromArgs();
+    if (widget.editId != null) {
+      final list = ref.read(reservationsProvider);
+      if (list.where((r) => r.id == widget.editId).isEmpty) {
+        _loadingEdit = true;
+        Future.microtask(() async {
+          try {
+            final detail = await ref
+                .read(reservationRepositoryProvider)
+                .fetchDetail(widget.editId!);
+            if (detail != null && mounted) {
+              setState(() {
+                _applyReservation(detail);
+                _loadingEdit = false;
+              });
+              return;
+            }
+          } catch (_) {}
+          if (mounted) setState(() => _loadingEdit = false);
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -46,6 +76,18 @@ class _ReservationCreateScreenState
     _descController.dispose();
     _noticeController.dispose();
     super.dispose();
+  }
+
+  void _applyReservation(Reservation r) {
+    _titleController.text = r.title;
+    _descController.text = r.description;
+    _noticeController.text = r.notice;
+    _selectedAsset = r.imageAsset;
+    final s = r.startDate.toLocal();
+    final e = (r.endDate ?? r.startDate.add(const Duration(hours: 2))).toLocal();
+    _selectedDate = DateTime(s.year, s.month, s.day);
+    _startTime = TimeOfDay.fromDateTime(s);
+    _endTime = TimeOfDay.fromDateTime(e);
   }
 
   void _initFromArgs() {
@@ -61,12 +103,7 @@ class _ReservationCreateScreenState
       final list = ref.read(reservationsProvider);
       final found = list.where((r) => r.id == widget.editId);
       if (found.isNotEmpty) {
-        final r = found.first;
-        _titleController.text = r.title;
-        _descController.text = r.description;
-        _noticeController.text = r.notice;
-        _selectedDate = r.startDate;
-        _selectedAsset = r.imageAsset;
+        _applyReservation(found.first);
       }
     }
   }
@@ -74,28 +111,32 @@ class _ReservationCreateScreenState
   String _formatTime(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
+  Future<void> _uploadBytes(Uint8List bytes, String filename) async {
+    if (!mounted) return;
+    setState(() => _isUploading = true);
+    String? url;
+    try {
+      url = await ref.read(uploadRepositoryProvider).uploadImage(
+            bytes: bytes,
+            filename: filename,
+          );
+    } catch (_) {}
+    final resolved = url ?? 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    if (mounted) {
+      setState(() {
+        _selectedAsset = resolved;
+        _isUploading = false;
+      });
+    }
+  }
+
   Future<void> _pickAndUploadPhoto() async {
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(source: ImageSource.gallery);
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
-      if (!mounted) return;
-      setState(() => _isUploading = true);
-      String? url;
-      try {
-        url = await ref.read(uploadRepositoryProvider).uploadImage(
-              bytes: bytes,
-              filename: picked.name,
-            );
-      } catch (_) {}
-      final resolved = url ?? 'data:image/jpeg;base64,${base64Encode(bytes)}';
-      if (mounted) {
-        setState(() {
-          _selectedAsset = resolved;
-          _isUploading = false;
-        });
-      }
+      await _uploadBytes(bytes, picked.name);
     } catch (_) {
       if (mounted) {
         setState(() => _isUploading = false);
@@ -195,6 +236,10 @@ class _ReservationCreateScreenState
                 style: TextStyle(color: AppColors.onSurfaceVariant),
               ),
               const SizedBox(height: 22),
+              if (_loadingEdit) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+              ],
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -254,8 +299,8 @@ class _ReservationCreateScreenState
                                   ),
                                   const Spacer(),
                                   Text(
-                                    '1 / 1장',
-                                    style: TextStyle(
+                                    _selectedAsset.isEmpty ? '0 / 1장' : '1 / 1장',
+                                    style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.onSurfaceVariant,
                                     ),
@@ -263,116 +308,34 @@ class _ReservationCreateScreenState
                                 ],
                               ),
                               const SizedBox(height: 8),
-                              SizedBox(
-                                height: 72,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: kEventPhotoPresets.length + 1,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(width: 8),
-                                  itemBuilder: (context, idx) {
-                                    if (idx == 0) {
-                                      final isCustom = !kEventPhotoPresets.any(
-                                        (p) => p.asset == _selectedAsset,
-                                      );
-                                      return InkWell(
-                                        onTap: _isUploading
-                                            ? null
-                                            : _pickAndUploadPhoto,
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: Container(
-                                          width: 88,
-                                          decoration: BoxDecoration(
-                                            color: AppColors.surfaceContainer,
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            border: Border.all(
-                                              color: isCustom
-                                                  ? AppColors.primaryStrong
-                                                  : AppColors.outlineVariant,
-                                              width: isCustom ? 2.5 : 1,
-                                            ),
-                                          ),
-                                          child: _isUploading
-                                              ? const Center(
-                                                  child: SizedBox(
-                                                    width: 22,
-                                                    height: 22,
-                                                    child:
-                                                        CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                    ),
-                                                  ),
-                                                )
-                                              : isCustom
-                                                  ? ClipRRect(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              10),
-                                                      child: AppImage(
-                                                        source: _selectedAsset,
-                                                        fit: BoxFit.cover,
-                                                      ),
-                                                    )
-                                                  : const Column(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .center,
-                                                      children: [
-                                                        Icon(
-                                                          Icons
-                                                              .add_photo_alternate_outlined,
-                                                          size: 22,
-                                                          color: AppColors
-                                                              .primaryStrong,
-                                                        ),
-                                                        SizedBox(height: 4),
-                                                        Text(
-                                                          '사진 업로드',
-                                                          style: TextStyle(
-                                                            fontSize: 11,
-                                                            fontWeight:
-                                                                FontWeight.w700,
-                                                            color: AppColors
-                                                                .primaryStrong,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                        ),
-                                      );
-                                    }
-                                    final preset = kEventPhotoPresets[idx - 1];
-                                    final selected =
-                                        _selectedAsset == preset.asset;
-                                    return InkWell(
-                                      onTap: () => setState(
-                                          () => _selectedAsset = preset.asset),
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Container(
-                                        width: 88,
-                                        decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                          border: Border.all(
-                                            color: selected
-                                                ? AppColors.primaryStrong
-                                                : AppColors.outlineVariant,
-                                            width: selected ? 2.5 : 1,
-                                          ),
-                                        ),
-                                        child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                          child: AppImage(
-                                            source: preset.asset,
+                              PhotoDropZone(
+                                busy: _isUploading,
+                                height: 150,
+                                onPickTap: _pickAndUploadPhoto,
+                                onImages: (imgs) => _uploadBytes(
+                                    imgs.first.bytes, imgs.first.name),
+                                preview: _selectedAsset.isEmpty
+                                    ? null
+                                    : Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          AppImage(
+                                            source: _selectedAsset,
                                             fit: BoxFit.cover,
                                           ),
-                                        ),
+                                          Positioned(
+                                            top: 6,
+                                            right: 6,
+                                            child: IconButton.filledTonal(
+                                              tooltip: '사진 삭제',
+                                              icon: const Icon(Icons.close,
+                                                  size: 16),
+                                              onPressed: () => setState(
+                                                  () => _selectedAsset = ''),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    );
-                                  },
-                                ),
                               ),
                               const SizedBox(height: 16),
                               Wrap(

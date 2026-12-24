@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class AppImage extends StatelessWidget {
   const AppImage({
@@ -9,14 +10,12 @@ class AppImage extends StatelessWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
-    this.fallbackAsset = 'assets/images/event_book.png',
   });
 
   final String source;
   final double? width;
   final double? height;
   final BoxFit fit;
-  final String fallbackAsset;
 
   static String normalizeAsset(String src) {
     return switch (src) {
@@ -26,14 +25,30 @@ class AppImage extends StatelessWidget {
       'assets/images/coffee.png' => 'assets/images/event_coffee.png',
       'assets/images/movie.png' => 'assets/images/event_movie.png',
       'assets/images/photo.png' => 'assets/images/event_photo.png',
-      '' => 'assets/images/event_book.png',
       _ => src,
     };
+  }
+
+  Widget _placeholder() {
+    return Container(
+      width: width,
+      height: height,
+      color: AppColors.surfaceContainerHigh,
+      child: const Center(
+        child: Icon(
+          Icons.image_outlined,
+          color: AppColors.outline,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final normalized = normalizeAsset(source.trim());
+    if (normalized.isEmpty) {
+      return _placeholder();
+    }
 
     if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
       return Image.network(
@@ -51,12 +66,7 @@ class AppImage extends StatelessWidget {
             ),
           );
         },
-        errorBuilder: (_, _, _) => Image.asset(
-          fallbackAsset,
-          width: width,
-          height: height,
-          fit: fit,
-        ),
+        errorBuilder: (_, _, _) => _placeholder(),
       );
     }
 
@@ -69,20 +79,10 @@ class AppImage extends StatelessWidget {
           width: width,
           height: height,
           fit: fit,
-          errorBuilder: (_, _, _) => Image.asset(
-            fallbackAsset,
-            width: width,
-            height: height,
-            fit: fit,
-          ),
+          errorBuilder: (_, _, _) => _placeholder(),
         );
       } catch (_) {
-        return Image.asset(
-          fallbackAsset,
-          width: width,
-          height: height,
-          fit: fit,
-        );
+        return _placeholder();
       }
     }
 
@@ -91,12 +91,7 @@ class AppImage extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
-      errorBuilder: (_, _, _) => Image.asset(
-        fallbackAsset,
-        width: width,
-        height: height,
-        fit: fit,
-      ),
+      errorBuilder: (_, _, _) => _placeholder(),
     );
   }
 }

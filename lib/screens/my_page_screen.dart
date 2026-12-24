@@ -212,9 +212,7 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                             leading: ClipRRect(
                               borderRadius: BorderRadius.circular(10),
                               child: AppImage(
-                                source: g.photoAssets.isNotEmpty
-                                    ? g.photoAssets.first
-                                    : 'assets/images/event_book.png',
+                                source: g.coverPhoto,
                                 width: 48,
                                 height: 48,
                                 fit: BoxFit.cover,
