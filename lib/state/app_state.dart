@@ -1194,7 +1194,7 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
       TempUseItem(
         id: 't-1',
         date: DateTime(2026, 11, 20),
-        dateLabel: '11월 20일 (금) · 14:00–16:00',
+        dateLabel: '11월 20일 (금) · 14:00 ~ 16:00 (2시간)',
         fullDateLabel: '2026년 11월 20일 (금)',
         purpose: '굿즈 정리와 포장',
         detailPurpose: '굿즈 정리와 포장을 위해 잠시 사용해요.',
@@ -1207,18 +1207,20 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
       TempUseItem(
         id: 't-2',
         date: DateTime(2026, 11, 22),
-        dateLabel: '11월 22일 (일) · 하루',
+        dateLabel: '11월 22일 (일) · 00:00 ~ 23:30 (23시간 30분)',
         fullDateLabel: '2026년 11월 22일 (일)',
         purpose: '소모임 회의 자료 준비',
         detailPurpose: '소모임 회의 자료 준비를 위해 잠시 사용해요.',
         requester: '박지호',
         createdAt: '2026.11.15',
+        startTime: '00:00',
+        endTime: '23:30',
         isCompleted: false,
       ),
       TempUseItem(
         id: 't-3',
         date: DateTime(2026, 11, 12),
-        dateLabel: '11월 12일 (목) · 10:00–12:00',
+        dateLabel: '11월 12일 (목) · 10:00 ~ 12:00 (2시간)',
         fullDateLabel: '2026년 11월 12일 (목)',
         purpose: '대관 전 공간 점검',
         detailPurpose: '대관 전 공간 점검을 진행했어요.',
@@ -1245,9 +1247,21 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
     final shortPurpose = detailPurpose.length > 22
         ? '${detailPurpose.substring(0, 22)}...'
         : detailPurpose;
-    final timeSuffix = (startTime != null && endTime != null)
-        ? '$startTime–$endTime'
-        : '하루';
+    final st = startTime ?? '00:00';
+    final et = endTime ?? '23:30';
+    final tempForLabel = TempUseItem(
+      id: id,
+      date: date,
+      dateLabel: '',
+      fullDateLabel: '',
+      purpose: shortPurpose,
+      detailPurpose: detailPurpose,
+      requester: requester,
+      createdAt: '',
+      startTime: st,
+      endTime: et,
+    );
+    final timeSuffix = tempForLabel.timeRangeLabel!;
 
     final item = TempUseItem(
       id: id,
@@ -1353,7 +1367,7 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
         if (item.id == id)
           item.copyWith(
             date: date,
-            dateLabel: '${date.month}월 ${date.day}일 ($wd) · $startTime–$endTime',
+            dateLabel: '${date.month}월 ${date.day}일 ($wd) · $startTime ~ $endTime',
             fullDateLabel: '${date.year}년 ${date.month}월 ${date.day}일 ($wd)',
             purpose: shortPurpose,
             detailPurpose: detailPurpose,

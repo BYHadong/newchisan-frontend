@@ -574,6 +574,37 @@ void main() {
       isEmpty,
     );
   });
+
+  testWidgets(
+      'TempUse displays HH:mm ~ HH:mm (duration) including 00:00 ~ 23:30 all-day fallback and hides createdAt',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/temp-use');
+    await tester.pumpAndSettle();
+
+    expect(find.text('11월 20일 (금) · 14:00 ~ 16:00 (2시간)'), findsOneWidget);
+    expect(
+        find.text('11월 22일 (일) · 00:00 ~ 23:30 (23시간 30분)'), findsOneWidget);
+    expect(find.textContaining('하루'), findsNothing);
+    expect(find.text('신청자 김서윤'), findsOneWidget);
+    expect(find.text('신청자 박지호'), findsOneWidget);
+    expect(find.textContaining('2026.11.14'), findsNothing);
+    expect(find.textContaining('2026.11.15'), findsNothing);
+    expect(find.textContaining('· 등록'), findsNothing);
+
+    await tester.tap(find.text('굿즈 정리와 포장'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('14:00 ~ 16:00 (2시간)'), findsOneWidget);
+    expect(find.text('등록 일자'), findsNothing);
+    expect(find.textContaining('2026.11.14'), findsNothing);
+  });
 }
 
 

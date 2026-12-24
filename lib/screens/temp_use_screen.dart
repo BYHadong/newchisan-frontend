@@ -365,7 +365,7 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
-                                          '신청자 ${item.requester} · 등록 ${item.createdAt}',
+                                          '신청자 ${item.requester}',
                                           style: const TextStyle(
                                             fontSize: 12,
                                             color: AppColors.onSurfaceVariant,
@@ -492,9 +492,9 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
         _selectedDate =
             DateTime(target.date.year, target.date.month, target.date.day);
         _startTime =
-            _parseTime(target.startTime) ?? const TimeOfDay(hour: 14, minute: 0);
+            _parseTime(target.startTime) ?? const TimeOfDay(hour: 0, minute: 0);
         _endTime =
-            _parseTime(target.endTime) ?? const TimeOfDay(hour: 16, minute: 0);
+            _parseTime(target.endTime) ?? const TimeOfDay(hour: 23, minute: 30);
         _purposeCtrl.text = target.detailPurpose;
       }
     } else if (widget.initialDate != null &&
@@ -959,11 +959,6 @@ class TempUseCompleteScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 9),
                               _SummaryRow(label: '신청자', value: item.requester),
-                              const SizedBox(height: 9),
-                              _SummaryRow(
-                                label: '등록 일자',
-                                value: item.createdAt,
-                              ),
                             ],
                           ),
                         ),

@@ -503,16 +503,17 @@ class TempUseItem {
   }
 
   String? get timeRangeLabel {
-    if (startTime != null && endTime != null) {
-      return '$startTime–$endTime';
-    }
-    return startTime ?? endTime;
+    final st = startTime ?? '00:00';
+    final et = endTime ?? '23:30';
+    final dur = durationLabel;
+    return dur != null ? '$st ~ $et ($dur)' : '$st ~ $et';
   }
 
   String? get durationLabel {
-    if (startTime == null || endTime == null) return null;
-    final sParts = startTime!.split(':');
-    final eParts = endTime!.split(':');
+    final st = startTime ?? '00:00';
+    final et = endTime ?? '23:30';
+    final sParts = st.split(':');
+    final eParts = et.split(':');
     if (sParts.length < 2 || eParts.length < 2) return null;
     final sH = int.tryParse(sParts[0]);
     final sM = int.tryParse(sParts[1]);
@@ -526,13 +527,9 @@ class TempUseItem {
   }
 
   String get displayDateLabel {
-    final range = timeRangeLabel;
-    if (range != null && !dateLabel.contains(range)) {
-      const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-      final wd = weekdays[date.weekday - 1];
-      return '${date.month}월 ${date.day}일 ($wd) · $range';
-    }
-    return dateLabel;
+    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+    final wd = weekdays[date.weekday - 1];
+    return '${date.month}월 ${date.day}일 ($wd) · ${timeRangeLabel!}';
   }
 
   static String? _normalizeTime(dynamic raw) {
