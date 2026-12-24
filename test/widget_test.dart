@@ -211,4 +211,33 @@ void main() {
     expect(find.text('수령 인증'), findsOneWidget);
     expect(find.text('수령 완료하기'), findsOneWidget);
   });
+
+  testWidgets(
+      'GoodsCreateScreen supports Discord-style @mention autocomplete and tags receiver',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/goods/new');
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '응원 슬로건');
+    await tester.enterText(fields.at(2), '@박');
+    await tester.pumpAndSettle();
+
+    expect(find.text('@박지호'), findsOneWidget);
+    await tester.tap(find.text('@박지호'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('굿즈 등록하기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('응원 슬로건'), findsWidgets);
+    expect(find.text('@박지호'), findsWidgets);
+  });
 }

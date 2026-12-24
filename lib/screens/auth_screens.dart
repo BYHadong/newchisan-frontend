@@ -219,14 +219,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 
   Future<void> _submit() async {
-    final name = _nameController.text.trim();
+    final name = _nameController.text.trim().replaceFirst(RegExp(r'^@+'), '').trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     final confirm = _confirmController.text;
 
-    if (name.isEmpty) {
+    if (!RegExp(r'^[가-힣a-zA-Z0-9_-]{2,20}$').hasMatch(name)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('닉네임을 입력해 주세요.')),
+        const SnackBar(
+          content: Text('닉네임은 공백 없이 한글·영문·숫자·_·- 2~20자로 입력해 주세요.'),
+        ),
       );
       return;
     }
@@ -358,7 +360,10 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                     controller: _nameController,
                                     decoration: const InputDecoration(
                                       labelText: '닉네임',
-                                      hintText: '예: 하늘',
+                                      prefixText: '@',
+                                      hintText: '하늘',
+                                      helperText:
+                                          '공백 없이 2~20자 (@태그에 사용돼요)',
                                     ),
                                   ),
                                   const SizedBox(height: 12),

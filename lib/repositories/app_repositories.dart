@@ -83,6 +83,20 @@ class AuthRepository {
   void logout() {
     _client.clearTokens();
   }
+
+  Future<List<MentionUser>?> searchMentions({String? query}) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final clean = query?.trim().replaceFirst(RegExp(r'^@+'), '').trim();
+    final res = await _client.get<List<dynamic>>(
+      '/users/mentions/',
+      queryParameters:
+          (clean != null && clean.isNotEmpty) ? {'q': clean} : null,
+    );
+    return res.data
+        ?.whereType<Map<String, dynamic>>()
+        .map(MentionUser.fromJson)
+        .toList();
+  }
 }
 
 class ReservationRepository {
@@ -252,10 +266,13 @@ class GoodsRepository {
     required String giver,
     required String givenDate,
     required String receiver,
+    String? receiverUserId,
     required String description,
     List<String>? photoAssets,
   }) async {
     if (!ApiConfig.enableRemoteApi) return null;
+    final parsedReceiverId =
+        receiverUserId != null ? int.tryParse(receiverUserId) : null;
     final res = await _client.post<Map<String, dynamic>>(
       '/goods/',
       data: {
@@ -264,6 +281,7 @@ class GoodsRepository {
         'giver': giver,
         'given_date': givenDate,
         'receiver': receiver,
+        if (parsedReceiverId != null) 'receiver_user_id': parsedReceiverId,
         'description': description,
         if (photoAssets != null) 'photo_assets': photoAssets,
       },

@@ -311,9 +311,9 @@ class _GoodsLedgerScreenState extends ConsumerState<GoodsLedgerScreen> {
                                         const SizedBox(height: 8),
                                         const Divider(height: 1),
                                         const SizedBox(height: 8),
-                                        _MiniRow('전달자', item.giver),
+                                        _MiniRow('전달자', item.giverHandle),
                                         _MiniRow('전달 일자', item.givenDate),
-                                        _MiniRow('수령자', item.receiver),
+                                        _MiniRow('수령자', item.receiverHandle),
                                         _MiniRow('수령 일자', item.receivedDate),
                                       ],
                                     ),
@@ -507,9 +507,9 @@ class _GoodsDetailCard extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 10),
-                              _MiniRow('전달자', item.giver),
+                              _MiniRow('전달자', item.giverHandle),
                               _MiniRow('전달 일자', item.givenDate),
-                              _MiniRow('수령자', item.receiver),
+                              _MiniRow('수령자', item.receiverHandle),
                               _MiniRow('수령 일자', item.receivedDate),
                             ],
                           ),
@@ -546,17 +546,42 @@ class GoodsCreateScreen extends ConsumerStatefulWidget {
 class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
-  final _receiverCtrl = TextEditingController(text: '박지호');
+  final _mentionCtrl = TextEditingController();
+  final _mentionFocus = FocusNode();
   final List<String> _uploadedPhotos = [];
+  List<MentionUser> _mentionCandidates = const [];
+  MentionUser? _selectedReceiver;
+  bool _showMentionPopup = false;
   bool _isUploading = false;
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _mentionFocus.addListener(() {
+      if (_mentionFocus.hasFocus && mounted) {
+        setState(() => _showMentionPopup = true);
+        _loadMentions(_mentionCtrl.text);
+      }
+    });
+    Future.microtask(() => _loadMentions(''));
+  }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _descCtrl.dispose();
-    _receiverCtrl.dispose();
+    _mentionCtrl.dispose();
+    _mentionFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadMentions(String query) async {
+    final results =
+        await ref.read(membersProvider.notifier).searchMentionUsers(query);
+    if (mounted) {
+      setState(() => _mentionCandidates = results);
+    }
   }
 
   Future<void> _pickAndUploadPhotos() async {
@@ -739,11 +764,200 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
                               ),
                             ),
                             const SizedBox(height: 14),
-                            const Text('수령자',
+                            const Text('수령자 태그 (@멘션)',
                                 style: TextStyle(
                                     fontSize: 13, fontWeight: FontWeight.w700)),
                             const SizedBox(height: 6),
-                            TextField(controller: _receiverCtrl),
+                            if (_selectedReceiver != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                      color: AppColors.primaryStrong),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.secondaryContainer,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        _selectedReceiver!.handle,
+                                        style: const TextStyle(
+                                          color: AppColors.primaryStrong,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surfaceContainerHigh,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        _selectedReceiver!.role.label,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    IconButton(
+                                      tooltip: '태그 해제',
+                                      icon: const Icon(Icons.close, size: 18),
+                                      onPressed: () {
+                                        setState(() {
+                                          _selectedReceiver = null;
+                                          _showMentionPopup = true;
+                                        });
+                                        _loadMentions('');
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  TextField(
+                                    controller: _mentionCtrl,
+                                    focusNode: _mentionFocus,
+                                    onTap: () {
+                                      setState(() => _showMentionPopup = true);
+                                      _loadMentions(_mentionCtrl.text);
+                                    },
+                                    onChanged: (value) {
+                                      setState(() => _showMentionPopup = true);
+                                      _loadMentions(value);
+                                    },
+                                    decoration: const InputDecoration(
+                                      prefixIcon: Icon(
+                                        Icons.alternate_email,
+                                        size: 18,
+                                        color: AppColors.primaryStrong,
+                                      ),
+                                      hintText:
+                                          '@를 입력해 수령할 회원을 태그하세요 (예: @하늘)',
+                                    ),
+                                  ),
+                                  if (_showMentionPopup) ...[
+                                    const SizedBox(height: 6),
+                                    Material(
+                                      color: AppColors.surfaceLowest,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                        side: const BorderSide(
+                                          color: AppColors.outlineVariant,
+                                        ),
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                            maxHeight: 220),
+                                        child: _mentionCandidates.isEmpty
+                                            ? const Padding(
+                                                padding: EdgeInsets.all(14),
+                                                child: Text(
+                                                  '일치하는 회원이 없습니다.',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    color: AppColors
+                                                        .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              )
+                                            : ListView.separated(
+                                                shrinkWrap: true,
+                                                itemCount:
+                                                    _mentionCandidates.length,
+                                                separatorBuilder: (_, _) =>
+                                                    const Divider(height: 1),
+                                                itemBuilder: (context, idx) {
+                                                  final u =
+                                                      _mentionCandidates[idx];
+                                                  return ListTile(
+                                                    dense: true,
+                                                    leading: CircleAvatar(
+                                                      radius: 15,
+                                                      backgroundColor: AppColors
+                                                          .secondaryContainer,
+                                                      child: Text(
+                                                        u.nickname.isNotEmpty
+                                                            ? u.nickname[0]
+                                                            : '@',
+                                                        style: const TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: AppColors
+                                                              .onSecondaryContainer,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    title: Text(
+                                                      u.handle,
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: AppColors
+                                                            .primaryStrong,
+                                                      ),
+                                                    ),
+                                                    trailing: Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 2,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: AppColors
+                                                            .surfaceContainerHigh,
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(6),
+                                                      ),
+                                                      child: Text(
+                                                        u.role.label,
+                                                        style: const TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    onTap: () {
+                                                      setState(() {
+                                                        _selectedReceiver = u;
+                                                        _mentionCtrl.clear();
+                                                        _showMentionPopup =
+                                                            false;
+                                                      });
+                                                    },
+                                                  );
+                                                },
+                                              ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             const SizedBox(height: 18),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
@@ -757,10 +971,45 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
                                   onPressed: (_isSubmitting || _isUploading)
                                       ? null
                                       : () async {
-                                          if (_nameCtrl.text.trim().isEmpty ||
-                                              _receiverCtrl.text
-                                                  .trim()
-                                                  .isEmpty) {
+                                          final typed = _mentionCtrl.text
+                                              .trim()
+                                              .replaceFirst(
+                                                  RegExp(r'^@+'), '')
+                                              .trim();
+                                          MentionUser? resolvedUser =
+                                              _selectedReceiver;
+                                          if (resolvedUser == null &&
+                                              typed.isNotEmpty) {
+                                            final exact = _mentionCandidates
+                                                .where((u) =>
+                                                    u.nickname.toLowerCase() ==
+                                                    typed.toLowerCase());
+                                            if (exact.isNotEmpty) {
+                                              resolvedUser = exact.first;
+                                            }
+                                          }
+                                          final resolvedName =
+                                              resolvedUser?.nickname ?? typed;
+                                          if (_nameCtrl.text.trim().isEmpty) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content:
+                                                    Text('굿즈명을 입력해 주세요.'),
+                                              ),
+                                            );
+                                            return;
+                                          }
+                                          if (resolvedName.isEmpty ||
+                                              (ApiConfig.requireAuthOnStart &&
+                                                  resolvedUser == null)) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                    '@목록에서 수령할 회원을 선택해 태그해 주세요.'),
+                                              ),
+                                            );
                                             return;
                                           }
                                           setState(() => _isSubmitting = true);
@@ -775,8 +1024,9 @@ class _GoodsCreateScreenState extends ConsumerState<GoodsCreateScreen> {
                                                   giver: giver.isEmpty
                                                       ? '김서윤'
                                                       : giver,
-                                                  receiver:
-                                                      _receiverCtrl.text.trim(),
+                                                  receiver: resolvedName,
+                                                  receiverUserId:
+                                                      resolvedUser?.id,
                                                   description:
                                                       _descCtrl.text.trim(),
                                                   photoAssets: _uploadedPhotos
@@ -947,7 +1197,7 @@ class _GoodsVerifyScreenState extends ConsumerState<GoodsVerifyScreen> {
                                             fontWeight: FontWeight.w700),
                                       ),
                                       Text(
-                                        '수령자 ${item.receiver}',
+                                        '수령자 ${item.receiverHandle}',
                                         style: const TextStyle(
                                           fontSize: 12,
                                           color: AppColors.onSurfaceVariant,
@@ -1214,9 +1464,9 @@ class GoodsCompleteScreen extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              _MiniRow('전달자', item.giver),
+                              _MiniRow('전달자', item.giverHandle),
                               _MiniRow('전달 일자', item.givenDate),
-                              _MiniRow('수령자', item.receiver),
+                              _MiniRow('수령자', item.receiverHandle),
                               _MiniRow('수령 일자', item.receivedDate),
                               const SizedBox(height: 14),
                               ClipRRect(

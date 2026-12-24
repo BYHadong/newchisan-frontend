@@ -30,12 +30,18 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
     final role = ref.watch(roleProvider);
     final reservations = ref.watch(reservationsProvider);
     final goods = ref.watch(goodsProvider);
-    final pendingGoods = goods
-        .where((g) =>
-            !g.isReceived &&
-            user.name.trim().isNotEmpty &&
-            g.receiver.trim() == user.name.trim())
-        .toList();
+    final cleanUserName = user.name.trim().replaceFirst(RegExp(r'^@+'), '');
+    final pendingGoods = goods.where((g) {
+      if (g.isReceived) return false;
+      if (user.id.isNotEmpty &&
+          g.receiverUserId != null &&
+          g.receiverUserId!.isNotEmpty) {
+        return g.receiverUserId == user.id;
+      }
+      final cleanReceiver =
+          g.receiver.trim().replaceFirst(RegExp(r'^@+'), '');
+      return cleanUserName.isNotEmpty && cleanReceiver == cleanUserName;
+    }).toList();
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final isCompact = MediaQuery.sizeOf(context).width < 768;
 
@@ -220,7 +226,7 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                                   const TextStyle(fontWeight: FontWeight.w700),
                             ),
                             subtitle:
-                                Text('전달자 ${g.giver} · 전달일 ${g.givenDate}'),
+                                Text('전달자 ${g.giverHandle} · 전달일 ${g.givenDate}'),
                             trailing: FilledButton.icon(
                               onPressed: () =>
                                   context.go('/goods/${g.id}/verify'),

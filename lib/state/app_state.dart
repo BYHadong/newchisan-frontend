@@ -771,18 +771,21 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
     required String name,
     required String giver,
     required String receiver,
+    String? receiverUserId,
     required String description,
   }) {
     final now = DateTime.now();
     final dateStr =
         '${now.year}.${now.month.toString().padLeft(2, '0')}.${now.day.toString().padLeft(2, '0')}';
+    final cleanReceiver = receiver.trim().replaceFirst(RegExp(r'^@+'), '');
     final item = GoodsItem(
       id: 'g-${now.millisecondsSinceEpoch}',
       name: name,
       meetingTag: '파티룸 · 굿즈대장',
       giver: giver,
       givenDate: dateStr,
-      receiver: receiver,
+      receiver: cleanReceiver,
+      receiverUserId: receiverUserId,
       receivedDate: '미수령',
       description: description.isEmpty ? '사진에서 굿즈 상태를 확인해 주세요.' : description,
       photoAssets: const [
@@ -824,19 +827,22 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
     required String name,
     required String giver,
     required String receiver,
+    String? receiverUserId,
     required String description,
     List<String>? photoAssets,
   }) async {
     final now = DateTime.now();
     final dateStr =
         '${now.year}.${now.month.toString().padLeft(2, '0')}.${now.day.toString().padLeft(2, '0')}';
+    final cleanReceiver = receiver.trim().replaceFirst(RegExp(r'^@+'), '');
     try {
       final created = await ref.read(goodsRepositoryProvider).create(
             name: name,
             meetingTag: '파티룸 · 굿즈대장',
             giver: giver,
             givenDate: dateStr,
-            receiver: receiver,
+            receiver: cleanReceiver,
+            receiverUserId: receiverUserId,
             description: description.isEmpty ? '사진에서 굿즈 상태를 확인해 주세요.' : description,
             photoAssets: photoAssets,
           );
@@ -855,7 +861,8 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
     addGoods(
       name: name,
       giver: giver,
-      receiver: receiver,
+      receiver: cleanReceiver,
+      receiverUserId: receiverUserId,
       description: description,
     );
   }
@@ -1089,6 +1096,29 @@ class MembersNotifier extends Notifier<List<MemberRecord>> {
       role: UserRole.general,
     );
     state = [...state, item];
+  }
+
+  Future<List<MentionUser>> searchMentionUsers(String query) async {
+    final clean = query.trim().replaceFirst(RegExp(r'^@+'), '').trim();
+    try {
+      final remote =
+          await ref.read(authRepositoryProvider).searchMentions(query: clean);
+      if (remote != null) {
+        return remote;
+      }
+    } catch (_) {}
+    final lower = clean.toLowerCase();
+    return state
+        .where((m) => lower.isEmpty || m.name.toLowerCase().contains(lower))
+        .map(
+          (m) => MentionUser(
+            id: m.id,
+            nickname: m.name,
+            handle: '@${m.name}',
+            role: m.role,
+          ),
+        )
+        .toList();
   }
 }
 

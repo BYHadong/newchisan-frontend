@@ -176,6 +176,36 @@ class InviteDetails {
   }
 }
 
+class MentionUser {
+  const MentionUser({
+    required this.id,
+    required this.nickname,
+    required this.handle,
+    required this.role,
+  });
+
+  final String id;
+  final String nickname;
+  final String handle;
+  final UserRole role;
+
+  factory MentionUser.fromJson(Map<String, dynamic> json) {
+    final roleStr = (json['role'] ?? 'GENERAL').toString().toUpperCase();
+    final role = switch (roleStr) {
+      'ADMIN' => UserRole.admin,
+      'MEMBERSHIP' => UserRole.membership,
+      _ => UserRole.general,
+    };
+    final nick = (json['nickname'] ?? '').toString();
+    return MentionUser(
+      id: (json['id'] ?? '').toString(),
+      nickname: nick,
+      handle: (json['handle'] ?? '@$nick').toString(),
+      role: role,
+    );
+  }
+}
+
 class GoodsItem {
   const GoodsItem({
     required this.id,
@@ -184,6 +214,7 @@ class GoodsItem {
     required this.giver,
     required this.givenDate,
     required this.receiver,
+    this.receiverUserId,
     required this.receivedDate,
     required this.description,
     required this.photoAssets,
@@ -197,11 +228,22 @@ class GoodsItem {
   final String giver;
   final String givenDate;
   final String receiver;
+  final String? receiverUserId;
   final String receivedDate;
   final String description;
   final List<String> photoAssets;
   final String? verificationPhotoAsset;
   final bool isReceived;
+
+  String get receiverHandle {
+    final clean = receiver.trim().replaceFirst(RegExp(r'^@+'), '');
+    return clean.isEmpty ? '-' : '@$clean';
+  }
+
+  String get giverHandle {
+    final clean = giver.trim().replaceFirst(RegExp(r'^@+'), '');
+    return clean.isEmpty ? '-' : '@$clean';
+  }
 
   GoodsItem copyWith({
     String? receivedDate,
@@ -215,6 +257,7 @@ class GoodsItem {
       giver: giver,
       givenDate: givenDate,
       receiver: receiver,
+      receiverUserId: receiverUserId,
       receivedDate: receivedDate ?? this.receivedDate,
       description: description,
       photoAssets: photoAssets,
@@ -232,6 +275,7 @@ class GoodsItem {
       giver: (json['giver'] ?? '').toString(),
       givenDate: (json['given_date'] ?? '').toString(),
       receiver: (json['receiver'] ?? '').toString(),
+      receiverUserId: json['receiver_user_id']?.toString(),
       receivedDate: (json['received_date'] ?? '미수령').toString(),
       description: (json['description'] ?? '').toString(),
       photoAssets: (json['photo_assets'] as List<dynamic>? ??
