@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
 import '../widgets/image_lightbox.dart';
+import '../widgets/responsive_dialog.dart';
 
 const _guestNicknamePrefKey = 'guest_invite_nickname';
 
@@ -186,7 +187,8 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     final done = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
+        builder: (ctx, setDialogState) => ResponsiveAlertDialog(
+          maxContentWidth: 440,
           title: const Text('등록 취소'),
           content: Column(
             mainAxisSize: MainAxisSize.min,

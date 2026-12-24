@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'app_image.dart';
 import 'image_lightbox.dart';
+import 'responsive_dialog.dart';
 
 const inviteExpiryOptions = <(String, String)>[
   ('5m', '5분'),
@@ -47,7 +48,8 @@ class ReservationDetailPanel extends ConsumerWidget {
     Future<void> confirmDelete() async {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => ResponsiveAlertDialog(
+          maxContentWidth: 420,
           title: const Text('예약을 삭제할까요?'),
           content: const Text('삭제한 예약은 되돌릴 수 없어요.'),
           actions: [
@@ -91,44 +93,34 @@ class ReservationDetailPanel extends ConsumerWidget {
 
     Future<void> copyInvite() async {
       var selected = '7d';
-      final screenWidth = MediaQuery.sizeOf(context).width;
-      final isCompact = screenWidth < 600;
-      final dialogMaxWidth = (screenWidth - 80).clamp(280.0, 500.0);
       final expiresIn = await showDialog<String>(
         context: context,
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setDialogState) => AlertDialog(
-            insetPadding: EdgeInsets.symmetric(
-              horizontal: isCompact ? 16 : 40,
-              vertical: 24,
-            ),
+          builder: (ctx, setDialogState) => ResponsiveAlertDialog(
+            maxContentWidth: 540,
             title: const Text('게스트 초대 링크'),
-            content: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: dialogMaxWidth),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    '링크 유효 기간',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final opt in inviteExpiryOptions)
-                        ChoiceChip(
-                          label: Text(opt.$2),
-                          selected: selected == opt.$1,
-                          onSelected: (_) =>
-                              setDialogState(() => selected = opt.$1),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '링크 유효 기간',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                ResponsiveChipGroup(
+                  chips: [
+                    for (final opt in inviteExpiryOptions)
+                      ChoiceChip(
+                        label: Text(opt.$2),
+                        selected: selected == opt.$1,
+                        selectedColor: AppColors.secondaryContainer,
+                        onSelected: (_) =>
+                            setDialogState(() => selected = opt.$1),
+                      ),
+                  ],
+                ),
+              ],
             ),
             actions: [
               TextButton(

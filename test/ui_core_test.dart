@@ -7,6 +7,7 @@ import 'package:newchisan_frontend/screens/auth_screens.dart';
 import 'package:newchisan_frontend/screens/reservation_create_screen.dart';
 import 'package:newchisan_frontend/state/app_state.dart';
 import 'package:newchisan_frontend/theme/app_theme.dart';
+import 'package:newchisan_frontend/widgets/responsive_dialog.dart';
 import 'package:newchisan_frontend/widgets/themed_pickers.dart';
 
 void main() {
@@ -329,5 +330,110 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(picked, DateTime(2026, 12, 25));
+  });
+
+  testWidgets(
+      'ResponsiveAlertDialog & ResponsiveChipGroup adapt between desktop and 360x640 mobile',
+      (tester) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () {
+                showDialog<void>(
+                  context: context,
+                  builder: (_) => ResponsiveAlertDialog(
+                    title: const Text('반응형 테스트'),
+                    content: ResponsiveChipGroup(
+                      chips: const [
+                        ChoiceChip(label: Text('5분'), selected: false),
+                        ChoiceChip(label: Text('30분'), selected: false),
+                        ChoiceChip(label: Text('1시간'), selected: false),
+                        ChoiceChip(label: Text('7일'), selected: true),
+                        ChoiceChip(label: Text('30일'), selected: false),
+                      ],
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('닫기'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+              child: const Text('open-dialog'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open-dialog'));
+    await tester.pumpAndSettle();
+
+    final desktopYs = ['5분', '30분', '1시간', '7일', '30일']
+        .map((label) => tester.getTopLeft(find.text(label)).dy)
+        .toSet();
+    expect(desktopYs.length, 1);
+
+    // Resize open dialog to 360x640 mobile -> should reflow to Wrap without overflow
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+
+    final mobileYs = ['5분', '30분', '1시간', '7일', '30일']
+        .map((label) => tester.getTopLeft(find.text(label)).dy)
+        .toSet();
+    expect(mobileYs.length, greaterThanOrEqualTo(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ThemedDateField and ThemedTimeField dialogs fit 360x640 mobile',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: Column(
+            children: [
+              ThemedDateField(
+                label: '날짜',
+                value: DateTime(2026, 12, 24),
+                onChanged: (_) {},
+              ),
+              ThemedTimeField(
+                label: '시간',
+                value: const TimeOfDay(hour: 14, minute: 0),
+                onChanged: (_) {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('2026.12.24'));
+    await tester.pumpAndSettle();
+    expect(find.text('완료'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('14:00'));
+    await tester.pumpAndSettle();
+    expect(find.text('15:30'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -14,6 +14,7 @@ import '../widgets/drop_paste_listener.dart';
 import '../widgets/goods_filter_dialog.dart';
 import '../widgets/image_lightbox.dart';
 import '../widgets/photo_drop_zone.dart';
+import '../widgets/responsive_dialog.dart';
 
 bool canVerifyGoodsReceipt(GoodsItem item, AppUser user) {
   if (user.role == UserRole.admin) return true;
@@ -1556,7 +1557,8 @@ class _GoodsMenuButton extends ConsumerWidget {
         } else if (value == 'delete') {
           final ok = await showDialog<bool>(
             context: context,
-            builder: (dialogContext) => AlertDialog(
+            builder: (dialogContext) => ResponsiveAlertDialog(
+              maxContentWidth: 420,
               title: const Text('굿즈 삭제'),
               content: Text("'${item.name}' 기록을 삭제할까요?"),
               actions: [
@@ -1708,70 +1710,66 @@ class _GoodsEditDialogState extends ConsumerState<_GoodsEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return ResponsiveAlertDialog(
+      maxContentWidth: 500,
       title: const Text('굿즈 수정'),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(labelText: '굿즈명'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _nameCtrl,
+            decoration: const InputDecoration(labelText: '굿즈명'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _descCtrl,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: '내용'),
+          ),
+          const SizedBox(height: 12),
+          ReceiverPicker(
+            key: _pickerKey,
+            controller: _mentionCtrl,
+            selected: _receivers,
+            onChanged: (next) => setState(() => _receivers = next),
+          ),
+          if (_willResetReceiptStatus) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const Key('goods-receiver-reset-banner'),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.secondaryContainer,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.primaryStrong.withValues(alpha: 0.35),
+                ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _descCtrl,
-                maxLines: 3,
-                decoration: const InputDecoration(labelText: '내용'),
-              ),
-              const SizedBox(height: 12),
-              ReceiverPicker(
-                key: _pickerKey,
-                controller: _mentionCtrl,
-                selected: _receivers,
-                onChanged: (next) => setState(() => _receivers = next),
-              ),
-              if (_willResetReceiptStatus) ...[
-                const SizedBox(height: 12),
-                Container(
-                  key: const Key('goods-receiver-reset-banner'),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.secondaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: AppColors.primaryStrong.withValues(alpha: 0.35),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 18,
+                    color: AppColors.primaryStrong,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '수령자를 변경하면 수령 상태가 "수령 대기"로 초기화됩니다.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onSecondaryContainer,
+                      ),
                     ),
                   ),
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 18,
-                        color: AppColors.primaryStrong,
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '수령자를 변경하면 수령 상태가 "수령 대기"로 초기화됩니다.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.onSecondaryContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
       actions: [
         TextButton(

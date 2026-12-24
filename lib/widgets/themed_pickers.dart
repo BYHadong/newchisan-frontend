@@ -475,6 +475,10 @@ class _ThemedCalendarDialogState extends State<_ThemedCalendarDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    final isCompact = size.width < 600;
+    final horizontalInset = isCompact ? 16.0 : 32.0;
+    final targetWidth = (size.width - horizontalInset * 2).clamp(240.0, 340.0);
     final today = DateTime.now();
 
     final firstOfMonth = DateTime(_focusedMonth.year, _focusedMonth.month, 1);
@@ -485,6 +489,10 @@ class _ThemedCalendarDialogState extends State<_ThemedCalendarDialog> {
     final gridStart = firstOfMonth.subtract(Duration(days: startOffset));
 
     return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: horizontalInset,
+        vertical: isCompact ? 16 : 24,
+      ),
       backgroundColor: scheme.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -492,12 +500,19 @@ class _ThemedCalendarDialogState extends State<_ThemedCalendarDialog> {
         side: BorderSide(color: scheme.outlineVariant),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 320),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+        constraints: BoxConstraints(maxHeight: size.height * 0.85),
+        child: SizedBox(
+          width: targetWidth,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              isCompact ? 14 : 18,
+              18,
+              isCompact ? 14 : 18,
+              16,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               Row(
                 children: [
                   Text(
@@ -619,6 +634,7 @@ class _ThemedCalendarDialogState extends State<_ThemedCalendarDialog> {
                 ],
               ),
             ],
+            ),
           ),
         ),
       ),
@@ -662,7 +678,16 @@ class _ThemedTimeDropdownDialogState extends State<_ThemedTimeDropdownDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    final isCompact = size.width < 600;
+    final horizontalInset = isCompact ? 16.0 : 32.0;
+    final targetWidth = (size.width - horizontalInset * 2).clamp(180.0, 240.0);
+    final targetMaxHeight = (size.height * 0.6).clamp(180.0, 320.0);
     return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: horizontalInset,
+        vertical: isCompact ? 16 : 24,
+      ),
       backgroundColor: scheme.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -670,7 +695,10 @@ class _ThemedTimeDropdownDialogState extends State<_ThemedTimeDropdownDialog> {
         side: BorderSide(color: scheme.outlineVariant),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 220, maxHeight: 320),
+        constraints: BoxConstraints(
+          maxWidth: targetWidth,
+          maxHeight: targetMaxHeight,
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: ListView.builder(

@@ -6,6 +6,7 @@ import '../core/api_client.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/responsive_dialog.dart';
 import '../widgets/themed_pickers.dart';
 
 bool canManageTempUse(TempUseItem item, AppUser currentUser, UserRole role) {
@@ -23,7 +24,8 @@ bool canManageTempUse(TempUseItem item, AppUser currentUser, UserRole role) {
 Future<bool> _confirmDeleteTempUse(BuildContext context, TempUseItem item) async {
   final result = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => ResponsiveAlertDialog(
+      maxContentWidth: 420,
       title: const Text('임시 사용 삭제'),
       content: Text("'${item.purpose}' 임시 사용 기록을 삭제할까요?"),
       actions: [

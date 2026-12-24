@@ -341,20 +341,49 @@ void main() {
         .toSet();
     expect(statusTops.length, 1);
 
-    // Narrow mobile (360px): wraps cleanly to at most 2 lines without overflow.
-    await tester.tap(find.text('취소'));
+    // Narrow mobile (360x640) while dialog is open: dynamically reflows and wraps cleanly to <= 2 lines without overflow.
+    tester.view.physicalSize = const Size(360, 640);
     await tester.pumpAndSettle();
-    tester.view.physicalSize = const Size(360, 800);
-    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('검색 필터'));
-    await tester.pumpAndSettle();
     final mobileTops = ['전체', '굿즈명', '전달자', '수령자']
         .map((l) => tester
             .getTopLeft(find.widgetWithText(ChoiceChip, l).first)
             .dy)
         .toSet();
     expect(mobileTops.length, lessThanOrEqualTo(2));
+  });
+
+  testWidgets('GoodsEditDialog renders cleanly without overflow on 360x640 mobile',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NewchisanApp)),
+    );
+    container.read(goodsProvider.notifier).addGoods(
+          name: '모바일 편집 굿즈',
+          giver: '최하늘',
+          receiver: '박지호',
+          receivers: const [GoodsReceiver(id: 'm-2', nickname: '박지호')],
+          description: '360x640 다이얼로그 테스트',
+        );
+
+    appRouter.go('/goods');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('굿즈 관리').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('수정'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('굿즈 수정'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

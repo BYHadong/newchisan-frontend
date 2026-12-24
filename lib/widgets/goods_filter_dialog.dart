@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import 'responsive_dialog.dart';
 
 class GoodsFilterOptions {
   const GoodsFilterOptions({
@@ -65,72 +66,53 @@ class _GoodsFilterDialogState extends State<GoodsFilterDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isCompact = screenWidth < 600;
-    final dialogWidth = isCompact
-        ? (screenWidth - 64).clamp(240.0, 500.0)
-        : (screenWidth - 80).clamp(320.0, 500.0);
-
-    return AlertDialog(
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 16 : 40,
-        vertical: 24,
-      ),
-      title: const Text(
-        '굿즈 필터',
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-      ),
-      content: SizedBox(
-        width: dialogWidth,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '검색 대상',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.onSurfaceVariant,
-              ),
+    return ResponsiveAlertDialog(
+      maxContentWidth: 520,
+      title: const Text('굿즈 필터'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '검색 대상',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.onSurfaceVariant,
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _searchTargets.map((target) {
-                return ChoiceChip(
-                  label: Text(target),
-                  selected: _searchTarget == target,
-                  selectedColor: AppColors.secondaryContainer,
-                  onSelected: (_) => setState(() => _searchTarget = target),
-                );
-              }).toList(),
+          ),
+          const SizedBox(height: 8),
+          ResponsiveChipGroup(
+            chips: _searchTargets.map((target) {
+              return ChoiceChip(
+                label: Text(target),
+                selected: _searchTarget == target,
+                selectedColor: AppColors.secondaryContainer,
+                onSelected: (_) => setState(() => _searchTarget = target),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            '수령 상태',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.onSurfaceVariant,
             ),
-            const SizedBox(height: 16),
-            const Text(
-              '수령 상태',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _receiptStatuses.map((status) {
-                return ChoiceChip(
-                  label: Text(status),
-                  selected: _receiptStatus == status,
-                  selectedColor: AppColors.secondaryContainer,
-                  onSelected: (_) => setState(() => _receiptStatus = status),
-                );
-              }).toList(),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          ResponsiveChipGroup(
+            chips: _receiptStatuses.map((status) {
+              return ChoiceChip(
+                label: Text(status),
+                selected: _receiptStatus == status,
+                selectedColor: AppColors.secondaryContainer,
+                onSelected: (_) => setState(() => _receiptStatus = status),
+              );
+            }).toList(),
+          ),
+        ],
       ),
       actions: [
         TextButton(

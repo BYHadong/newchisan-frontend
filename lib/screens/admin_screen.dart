@@ -5,6 +5,7 @@ import '../core/api_client.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/responsive_dialog.dart';
 
 class AdminScreen extends ConsumerStatefulWidget {
   const AdminScreen({super.key});
@@ -730,7 +731,8 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                           onPressed: () async {
                             final confirmed = await showDialog<bool>(
                               context: context,
-                              builder: (ctx) => AlertDialog(
+                              builder: (ctx) => ResponsiveAlertDialog(
+                                maxContentWidth: 420,
                                 title: const Text('예약을 삭제할까요?'),
                                 content:
                                     const Text('삭제한 예약은 되돌릴 수 없어요.'),

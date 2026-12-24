@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
+import 'responsive_dialog.dart';
 
 class ScheduleFilterOptions {
   const ScheduleFilterOptions({
@@ -125,10 +126,8 @@ class _ScheduleFilterDialogState extends State<ScheduleFilterDialog> {
           ),
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        ResponsiveChipGroup(
+          chips: [
             for (final option in options)
               ChoiceChip(
                 label: Text(option),
@@ -144,39 +143,24 @@ class _ScheduleFilterDialogState extends State<ScheduleFilterDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isCompact = screenWidth < 600;
-    final dialogMaxWidth = (screenWidth - 80).clamp(280.0, 500.0);
-
-    return AlertDialog(
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 16 : 40,
-        vertical: 24,
-      ),
-      title: const Text(
-        '일정 필터',
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-      ),
-      content: SizedBox(
-        width: dialogMaxWidth,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _section('정렬', _sorts, _sort, (v) => _sort = v),
-              const SizedBox(height: 16),
-              _section('모집 상태', _statuses, _status, (v) => _status = v),
-              const SizedBox(height: 16),
-              _section(
-                '참가 여부',
-                _participations,
-                _participation,
-                (v) => _participation = v,
-              ),
-            ],
+    return ResponsiveAlertDialog(
+      maxContentWidth: 520,
+      title: const Text('일정 필터'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _section('정렬', _sorts, _sort, (v) => _sort = v),
+          const SizedBox(height: 16),
+          _section('모집 상태', _statuses, _status, (v) => _status = v),
+          const SizedBox(height: 16),
+          _section(
+            '참가 여부',
+            _participations,
+            _participation,
+            (v) => _participation = v,
           ),
-        ),
+        ],
       ),
       actions: [
         TextButton(

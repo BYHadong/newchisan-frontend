@@ -497,5 +497,54 @@ void main() {
       find.widgetWithText(TextButton, '등록 취소'),
     );
     expect(cancelBtn.onPressed, isNotNull);
+
+    // Also verify '등록 취소' ResponsiveAlertDialog renders without overflow on 360x640
+    final cancelFinder = find.widgetWithText(TextButton, '등록 취소');
+    await tester.ensureVisible(cancelFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(cancelFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('등록 취소하기'), findsOneWidget);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'Invite expiry dialog keeps 5 chips on 1 line at 1024/640 and wraps cleanly at 360',
+      (tester) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('게스트 초대 링크 복사'));
+    await tester.pumpAndSettle();
+
+    const labels = ['5분', '30분', '1시간', '7일', '30일'];
+    List<double> ys() => labels
+        .map((l) => tester.getTopLeft(find.widgetWithText(ChoiceChip, l)).dy)
+        .toList();
+
+    final ys1024 = ys();
+    expect(ys1024.toSet().length, 1);
+
+    // Resize while dialog is open to 640x768 -> still 1 single line
+    tester.view.physicalSize = const Size(640, 768);
+    await tester.pumpAndSettle();
+    final ys640 = ys();
+    expect(ys640.toSet().length, 1);
+
+    // Resize while dialog is open to 360x640 -> wraps cleanly to 2 lines
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    final ys360 = ys();
+    expect(ys360.toSet().length, 2);
+
+    await tester.tap(find.widgetWithText(TextButton, '취소'));
+    await tester.pumpAndSettle();
   });
 }

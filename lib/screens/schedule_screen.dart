@@ -172,12 +172,18 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                 ),
                               ),
                               const Spacer(),
-                              ViewModeToggle(
-                                isCalendar: _showCalendar,
-                                listLabel: '일정순',
-                                calendarLabel: '캘린더',
-                                onChanged: (v) =>
-                                    setState(() => _showCalendar = v),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: ViewModeToggle(
+                                    isCalendar: _showCalendar,
+                                    listLabel: '일정순',
+                                    calendarLabel: '캘린더',
+                                    onChanged: (v) =>
+                                        setState(() => _showCalendar = v),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
