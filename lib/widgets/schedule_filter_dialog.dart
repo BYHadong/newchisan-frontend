@@ -144,13 +144,21 @@ class _ScheduleFilterDialogState extends State<ScheduleFilterDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isCompact = screenWidth < 600;
+    final dialogMaxWidth = (screenWidth - 80).clamp(280.0, 500.0);
+
     return AlertDialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 40,
+        vertical: 24,
+      ),
       title: const Text(
         '일정 필터',
         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
       ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
+      content: SizedBox(
+        width: dialogMaxWidth,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

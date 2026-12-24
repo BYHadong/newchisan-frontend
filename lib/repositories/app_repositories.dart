@@ -436,6 +436,39 @@ class TempUseRepository {
     if (data == null) return null;
     return TempUseItem.fromJson(data);
   }
+
+  Future<TempUseItem> update({
+    required String id,
+    required DateTime date,
+    required String detailPurpose,
+    required String startTime,
+    required String endTime,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) {
+      throw ApiException(message: '원격 API가 비활성화되어 있습니다.');
+    }
+    final isoDate =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final res = await _client.patch<Map<String, dynamic>>(
+      '/temp-uses/$id/',
+      data: {
+        'use_date': isoDate,
+        'detail_purpose': detailPurpose,
+        'start_time': startTime,
+        'end_time': endTime,
+      },
+    );
+    final data = res.data;
+    if (data == null) {
+      throw ApiException(message: '임시 사용 수정 응답이 비어 있습니다.');
+    }
+    return TempUseItem.fromJson(data);
+  }
+
+  Future<void> delete(String id) async {
+    if (!ApiConfig.enableRemoteApi) return;
+    await _client.delete<dynamic>('/temp-uses/$id/');
+  }
 }
 
 class AdminRepository {

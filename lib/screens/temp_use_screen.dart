@@ -1,10 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:table_calendar/table_calendar.dart';
 import '../core/api_client.dart';
+import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/themed_pickers.dart';
+
+bool canManageTempUse(TempUseItem item, AppUser currentUser, UserRole role) {
+  if (role == UserRole.admin || currentUser.role == UserRole.admin) {
+    return true;
+  }
+  final creatorId = item.createdById?.trim() ?? '';
+  if (creatorId.isNotEmpty) {
+    return currentUser.id.isNotEmpty && creatorId == currentUser.id;
+  }
+  return currentUser.name.trim().isNotEmpty &&
+      item.requester.trim() == currentUser.name.trim();
+}
+
+Future<bool> _confirmDeleteTempUse(BuildContext context, TempUseItem item) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('임시 사용 삭제'),
+      content: Text("'${item.purpose}' 임시 사용 기록을 삭제할까요?"),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('취소'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('삭제'),
+        ),
+      ],
+    ),
+  );
+  return result == true;
+}
 
 class TempUseListScreen extends ConsumerStatefulWidget {
   const TempUseListScreen({super.key});
@@ -14,9 +49,18 @@ class TempUseListScreen extends ConsumerStatefulWidget {
 }
 
 class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
+  bool _showCalendar = false;
+  late DateTime _selectedDay;
+  late DateTime _focusedDay;
+
   @override
   void initState() {
     super.initState();
+    final initial = ApiConfig.requireAuthOnStart
+        ? DateTime.now()
+        : DateTime(2026, 11, 20);
+    _selectedDay = DateTime(initial.year, initial.month, initial.day);
+    _focusedDay = _selectedDay;
     Future.microtask(() {
       if (mounted) {
         ref.read(tempUsesProvider.notifier).refreshFromApi();
@@ -24,10 +68,52 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
     });
   }
 
+  static String _isoDate(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickCalendarDate(DateTime currentFocused) async {
+    final picked = await ThemedDateField.showPickerDialog(
+      context,
+      initialDate: _selectedDay,
+      firstDate: DateTime(2025, 1, 1),
+      lastDate: DateTime(2028, 12, 31),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDay = DateTime(picked.year, picked.month, picked.day);
+        _focusedDay = _selectedDay;
+      });
+    }
+  }
+
+  Future<void> _handleDelete(TempUseItem item) async {
+    final confirmed = await _confirmDeleteTempUse(context, item);
+    if (!confirmed || !mounted) return;
+    try {
+      await ref.read(tempUsesProvider.notifier).deleteTempUseAsync(item.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('임시 사용 기록을 삭제했어요.')),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = ref.watch(tempUsesProvider);
+    final currentUser = ref.watch(currentUserProvider);
+    final role = ref.watch(roleProvider);
     final upcomingCount = items.where((e) => !e.isCompleted).length;
+    final visibleItems = _showCalendar
+        ? items.where((t) => isSameDay(t.date, _selectedDay)).toList()
+        : items;
     final isCompact = MediaQuery.sizeOf(context).width < 768;
 
     return SingleChildScrollView(
@@ -86,7 +172,7 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
               const SizedBox(height: 22),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.all(isCompact ? 16 : 24),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceLowest,
                   borderRadius: BorderRadius.circular(22),
@@ -95,54 +181,155 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(
-                          '임시 사용 ${items.length}건',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.onSurface,
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.tertiaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '예정 $upcomingCount건',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.onTertiaryContainer,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '임시 사용 ${items.length}건',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.onSurface,
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.tertiaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '예정 $upcomingCount건',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onTertiaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        ViewModeToggle(
+                          isCalendar: _showCalendar,
+                          listLabel: '목록순',
+                          calendarLabel: '캘린더',
+                          onChanged: (next) =>
+                              setState(() => _showCalendar = next),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
                     const Divider(height: 1),
-                    if (items.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 32),
+                    if (_showCalendar) ...[
+                      const SizedBox(height: 8),
+                      TableCalendar<TempUseItem>(
+                        locale: AppCalendarConfig.locale,
+                        firstDay: DateTime.utc(2025, 1, 1),
+                        lastDay: DateTime.utc(2028, 12, 31),
+                        focusedDay: _focusedDay,
+                        rowHeight: AppCalendarConfig.rowHeight,
+                        daysOfWeekHeight: AppCalendarConfig.daysOfWeekHeight,
+                        calendarStyle: AppCalendarConfig.buildCalendarStyle(),
+                        selectedDayPredicate: (day) =>
+                            isSameDay(_selectedDay, day),
+                        eventLoader: (day) => items
+                            .where((t) => isSameDay(t.date, day))
+                            .toList(),
+                        headerStyle: const HeaderStyle(
+                          formatButtonVisible: false,
+                          titleCentered: true,
+                          titleTextFormatter: AppCalendarConfig.formatYearMonth,
+                        ),
+                        daysOfWeekStyle: const DaysOfWeekStyle(
+                          dowTextFormatter: AppCalendarConfig.weekdayText,
+                        ),
+                        onHeaderTapped: _pickCalendarDate,
+                        calendarBuilders: CalendarBuilders(
+                          headerTitleBuilder: (ctx, day) =>
+                              AppCalendarConfig.buildClickableHeaderTitle(
+                            ctx,
+                            day,
+                            onTap: () => _pickCalendarDate(day),
+                          ),
+                        ),
+                        onDaySelected: (selectedDay, focusedDay) {
+                          setState(() {
+                            _selectedDay = DateTime(
+                              selectedDay.year,
+                              selectedDay.month,
+                              selectedDay.day,
+                            );
+                            _focusedDay = focusedDay;
+                          });
+                        },
+                        onPageChanged: (focusedDay) {
+                          setState(() => _focusedDay = focusedDay);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.outlineVariant),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${_selectedDay.month}월 ${_selectedDay.day}일 (${AppCalendarConfig.weekdayText(_selectedDay)}) 임시 사용 ${visibleItems.length}건',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onSurface,
+                                ),
+                              ),
+                            ),
+                            FilledButton.tonalIcon(
+                              onPressed: () => context.go(
+                                '/temp-use/new?date=${_isoDate(_selectedDay)}',
+                              ),
+                              icon: const Icon(Icons.add, size: 16),
+                              label: const Text('이 날짜로 등록'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (visibleItems.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 32),
                         child: Center(
                           child: Text(
-                            '등록된 임시 사용 내역이 없습니다.',
-                            style: TextStyle(
+                            _showCalendar
+                                ? '선택한 날짜에 등록된 임시 사용이 없습니다.'
+                                : '등록된 임시 사용 내역이 없습니다.',
+                            style: const TextStyle(
                               fontSize: 14,
                               color: AppColors.onSurfaceVariant,
                             ),
                           ),
                         ),
                       ),
-                    ...List.generate(items.length, (idx) {
-                      final item = items[idx];
+                    ...List.generate(visibleItems.length, (idx) {
+                      final item = visibleItems[idx];
+                      final canManage =
+                          canManageTempUse(item, currentUser, role);
                       return Column(
                         children: [
                           InkWell(
@@ -207,17 +394,42 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  const Icon(
-                                    Icons.chevron_right,
-                                    size: 18,
-                                    color: AppColors.onSurfaceVariant,
-                                  ),
+                                  if (canManage) ...[
+                                    const SizedBox(width: 4),
+                                    IconButton(
+                                      tooltip: '임시 사용 수정',
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 18,
+                                        color: AppColors.primaryStrong,
+                                      ),
+                                      onPressed: () => context.go(
+                                        '/temp-use/new?edit=${item.id}',
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: '임시 사용 삭제',
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        size: 18,
+                                        color: AppColors.primaryStrong,
+                                      ),
+                                      onPressed: () => _handleDelete(item),
+                                    ),
+                                  ] else ...[
+                                    const SizedBox(width: 10),
+                                    const Icon(
+                                      Icons.chevron_right,
+                                      size: 18,
+                                      color: AppColors.onSurfaceVariant,
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
                           ),
-                          if (idx < items.length - 1) const Divider(height: 1),
+                          if (idx < visibleItems.length - 1)
+                            const Divider(height: 1),
                         ],
                       );
                     }),
@@ -233,7 +445,14 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
 }
 
 class TempUseCreateScreen extends ConsumerStatefulWidget {
-  const TempUseCreateScreen({super.key});
+  const TempUseCreateScreen({
+    super.key,
+    this.editId,
+    this.initialDate,
+  });
+
+  final String? editId;
+  final String? initialDate;
 
   @override
   ConsumerState<TempUseCreateScreen> createState() =>
@@ -246,7 +465,44 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
   TimeOfDay _startTime = const TimeOfDay(hour: 14, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 16, minute: 0);
   String? _timeError;
+  bool _isSubmitting = false;
   final _purposeCtrl = TextEditingController();
+
+  bool get _isEditing => widget.editId != null && widget.editId!.isNotEmpty;
+
+  static TimeOfDay? _parseTime(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final parts = raw.trim().split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+    return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isEditing) {
+      final items = ref.read(tempUsesProvider);
+      final target = items.where((e) => e.id == widget.editId).firstOrNull;
+      if (target != null) {
+        _selectedDate =
+            DateTime(target.date.year, target.date.month, target.date.day);
+        _startTime =
+            _parseTime(target.startTime) ?? const TimeOfDay(hour: 14, minute: 0);
+        _endTime =
+            _parseTime(target.endTime) ?? const TimeOfDay(hour: 16, minute: 0);
+        _purposeCtrl.text = target.detailPurpose;
+      }
+    } else if (widget.initialDate != null &&
+        widget.initialDate!.trim().isNotEmpty) {
+      final parsed = DateTime.tryParse(widget.initialDate!.trim());
+      if (parsed != null) {
+        _selectedDate = DateTime(parsed.year, parsed.month, parsed.day);
+      }
+    }
+  }
 
   String _formatTime(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -266,6 +522,9 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
   @override
   Widget build(BuildContext context) {
     final isCompact = MediaQuery.sizeOf(context).width < 768;
+    final currentUser = ref.watch(currentUserProvider);
+    final requesterName =
+        currentUser.name.trim().isEmpty ? '김서윤' : currentUser.name.trim();
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
@@ -288,16 +547,18 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
               ),
               const SizedBox(height: 5),
               Text(
-                '임시 사용 등록',
+                _isEditing ? '임시 사용 수정' : '임시 사용 등록',
                 style: TextStyle(
                   fontSize: isCompact ? 26 : 29,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                '파티룸을 잠시 사용할 날짜와 목적만 남겨 주세요.',
-                style: TextStyle(color: AppColors.onSurfaceVariant),
+              Text(
+                _isEditing
+                    ? '사용 날짜, 시간, 목적을 수정해 주세요.'
+                    : '파티룸을 잠시 사용할 날짜와 목적만 남겨 주세요.',
+                style: const TextStyle(color: AppColors.onSurfaceVariant),
               ),
               const SizedBox(height: 22),
               Card(
@@ -309,8 +570,8 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                       ThemedDateField(
                         label: '사용 날짜',
                         value: _selectedDate,
-                        firstDate: DateTime(2026, 1, 1),
-                        lastDate: DateTime(2027, 12, 31),
+                        firstDate: DateTime(2025, 1, 1),
+                        lastDate: DateTime(2028, 12, 31),
                         onChanged: (picked) =>
                             setState(() => _selectedDate = picked),
                       ),
@@ -362,7 +623,9 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                       const Text(
                         '사용 목적',
                         style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w700),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       TextField(
@@ -373,9 +636,9 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        '신청자 김서윤 · 등록하면 파티룸 일정에 임시 사용으로 표시돼요.',
-                        style: TextStyle(
+                      Text(
+                        '신청자 $requesterName · 등록하면 파티룸 일정에 임시 사용으로 표시돼요.',
+                        style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.onSurfaceVariant,
                         ),
@@ -385,39 +648,77 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           OutlinedButton(
-                            onPressed: () => context.go('/temp-use'),
+                            onPressed: _isSubmitting
+                                ? null
+                                : () => context.go('/temp-use'),
                             child: const Text('취소'),
                           ),
                           const SizedBox(width: 10),
                           FilledButton.icon(
-                            onPressed: () async {
-                              if (!_isValidTimeRange()) {
-                                setState(() {
-                                  _timeError = '종료 시간은 시작 시간보다 늦어야 해요.';
-                                });
-                                return;
-                              }
-                              final purpose = _purposeCtrl.text.trim().isEmpty
-                                  ? '굿즈 정리와 포장을 위해 잠시 사용해요.'
-                                  : _purposeCtrl.text.trim();
-                              final requester =
-                                  ref.read(currentUserProvider).name;
-                              final id = await ref
-                                  .read(tempUsesProvider.notifier)
-                                  .createTempUseAsync(
-                                    date: _selectedDate,
-                                    detailPurpose: purpose,
-                                    requester:
-                                        requester.isEmpty ? '김서윤' : requester,
-                                    startTime: _formatTime(_startTime),
-                                    endTime: _formatTime(_endTime),
-                                  );
-                              if (context.mounted) {
-                                context.go('/temp-use/$id/complete');
-                              }
-                            },
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('임시 사용 등록하기'),
+                            onPressed: _isSubmitting
+                                ? null
+                                : () async {
+                                    if (!_isValidTimeRange()) {
+                                      setState(() {
+                                        _timeError = '종료 시간은 시작 시간보다 늦어야 해요.';
+                                      });
+                                      return;
+                                    }
+                                    final purpose =
+                                        _purposeCtrl.text.trim().isEmpty
+                                            ? '굿즈 정리와 포장을 위해 잠시 사용해요.'
+                                            : _purposeCtrl.text.trim();
+                                    setState(() => _isSubmitting = true);
+                                    try {
+                                      if (_isEditing) {
+                                        await ref
+                                            .read(tempUsesProvider.notifier)
+                                            .updateTempUseAsync(
+                                              id: widget.editId!,
+                                              date: _selectedDate,
+                                              detailPurpose: purpose,
+                                              startTime:
+                                                  _formatTime(_startTime),
+                                              endTime: _formatTime(_endTime),
+                                            );
+                                        if (context.mounted) {
+                                          context.go('/temp-use');
+                                        }
+                                      } else {
+                                        final id = await ref
+                                            .read(tempUsesProvider.notifier)
+                                            .createTempUseAsync(
+                                              date: _selectedDate,
+                                              detailPurpose: purpose,
+                                              requester: requesterName,
+                                              startTime:
+                                                  _formatTime(_startTime),
+                                              endTime: _formatTime(_endTime),
+                                            );
+                                        if (context.mounted) {
+                                          context.go('/temp-use/$id/complete');
+                                        }
+                                      }
+                                    } on ApiException catch (e) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(content: Text(e.message)),
+                                        );
+                                      }
+                                    } finally {
+                                      if (mounted) {
+                                        setState(() => _isSubmitting = false);
+                                      }
+                                    }
+                                  },
+                            icon: Icon(
+                              _isEditing ? Icons.check : Icons.add,
+                              size: 18,
+                            ),
+                            label: Text(
+                              _isEditing ? '임시 사용 수정하기' : '임시 사용 등록하기',
+                            ),
                           ),
                         ],
                       ),
@@ -441,10 +742,14 @@ class TempUseCompleteScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(tempUsesProvider);
+    final currentUser = ref.watch(currentUserProvider);
+    final role = ref.watch(roleProvider);
     final found = items.where((e) => e.id == tempUseId);
     final item = found.isNotEmpty
         ? found.first
         : (items.isNotEmpty ? items.first : null);
+    final canManage =
+        item != null && canManageTempUse(item, currentUser, role);
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final isCompact = MediaQuery.sizeOf(context).width < 768;
 
@@ -557,6 +862,11 @@ class TempUseCompleteScreen extends ConsumerWidget {
                             icon: const Icon(Icons.calendar_today, size: 17),
                             label: const Text('일정에서 보기'),
                           ),
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            onPressed: () => context.go('/temp-use'),
+                            child: const Text('임시 사용 목록으로'),
+                          ),
                         ],
                       ),
                     ),
@@ -569,16 +879,70 @@ class TempUseCompleteScreen extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                '파티룸 임시 사용',
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text(
+                                      '파티룸 임시 사용',
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  if (canManage) ...[
+                                    TextButton.icon(
+                                      onPressed: () => context.go(
+                                        '/temp-use/new?edit=${item.id}',
+                                      ),
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        size: 16,
+                                      ),
+                                      label: const Text('수정'),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: () async {
+                                        final confirmed =
+                                            await _confirmDeleteTempUse(
+                                          context,
+                                          item,
+                                        );
+                                        if (!confirmed || !context.mounted) {
+                                          return;
+                                        }
+                                        try {
+                                          await ref
+                                              .read(tempUsesProvider.notifier)
+                                              .deleteTempUseAsync(item.id);
+                                          if (context.mounted) {
+                                            context.go('/temp-use');
+                                          }
+                                        } on ApiException catch (e) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content: Text(e.message),
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      },
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        size: 16,
+                                      ),
+                                      label: const Text('삭제'),
+                                    ),
+                                  ],
+                                ],
                               ),
                               const SizedBox(height: 14),
                               _SummaryRow(
-                                  label: '사용 날짜', value: item.fullDateLabel),
+                                label: '사용 날짜',
+                                value: item.fullDateLabel,
+                              ),
                               if (item.timeRangeLabel != null) ...[
                                 const SizedBox(height: 9),
                                 _SummaryRow(
@@ -588,11 +952,16 @@ class TempUseCompleteScreen extends ConsumerWidget {
                               ],
                               const SizedBox(height: 9),
                               _SummaryRow(
-                                  label: '사용 목적', value: item.detailPurpose),
+                                label: '사용 목적',
+                                value: item.detailPurpose,
+                              ),
                               const SizedBox(height: 9),
                               _SummaryRow(label: '신청자', value: item.requester),
                               const SizedBox(height: 9),
-                              _SummaryRow(label: '등록 일자', value: item.createdAt),
+                              _SummaryRow(
+                                label: '등록 일자',
+                                value: item.createdAt,
+                              ),
                             ],
                           ),
                         ),

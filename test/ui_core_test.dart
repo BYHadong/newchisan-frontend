@@ -206,4 +206,128 @@ void main() {
     expect(created, isNotEmpty);
     expect(created.first.hostName.trim(), isNotEmpty);
   });
+
+  test('Reservation.scheduleDateLabel formats same-day, midnight, and occursOnDay',
+      () {
+    final sameDay = Reservation(
+      id: 'r-same',
+      dateLabel: 'fallback',
+      fullDateTimeLabel: 'fallback',
+      startDate: DateTime(2026, 12, 30, 14, 0),
+      endDate: DateTime(2026, 12, 30, 16, 30),
+      title: '같은 날 모임',
+      description: '',
+      notice: '',
+      hostName: '호스트',
+      imageAsset: '',
+      participants: const [],
+      inviteToken: 'tok',
+    );
+    expect(sameDay.scheduleDateLabel, '12월 30일 (수) · 14:00 ~ 16:30 (2시간 30분)');
+    expect(sameDay.occursOnDay(DateTime(2026, 12, 30)), isTrue);
+    expect(sameDay.occursOnDay(DateTime(2026, 12, 31)), isFalse);
+
+    final midnight = Reservation(
+      id: 'r-mid',
+      dateLabel: 'fallback',
+      fullDateTimeLabel: 'fallback',
+      startDate: DateTime(2026, 12, 31, 20, 0),
+      endDate: DateTime(2027, 1, 1, 0, 0),
+      title: '연말 카운트다운',
+      description: '',
+      notice: '',
+      hostName: '호스트',
+      imageAsset: '',
+      participants: const [],
+      inviteToken: 'tok2',
+    );
+    expect(
+      midnight.scheduleDateLabel,
+      '12월 31일 (목) · 20:00 ~ 익일 00:00 (4시간)',
+    );
+    expect(midnight.occursOnDay(DateTime(2026, 12, 31)), isTrue);
+    expect(midnight.occursOnDay(DateTime(2027, 1, 1)), isFalse);
+
+    final overnight = Reservation(
+      id: 'r-over',
+      dateLabel: 'fallback',
+      fullDateTimeLabel: 'fallback',
+      startDate: DateTime(2026, 12, 31, 22, 0),
+      endDate: DateTime(2027, 1, 1, 2, 0),
+      title: '새해 밤샘',
+      description: '',
+      notice: '',
+      hostName: '호스트',
+      imageAsset: '',
+      participants: const [],
+      inviteToken: 'tok3',
+    );
+    expect(
+      overnight.scheduleDateLabel,
+      '12월 31일 (목) · 22:00 ~ 익일 02:00 (4시간)',
+    );
+    expect(overnight.occursOnDay(DateTime(2026, 12, 31)), isTrue);
+    expect(overnight.occursOnDay(DateTime(2027, 1, 1)), isTrue);
+  });
+
+  testWidgets('ViewModeToggle renders single-line labels without clipping',
+      (tester) async {
+    bool current = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: Center(
+            child: ViewModeToggle(
+              isCalendar: current,
+              onChanged: (v) => current = v,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final listText = tester.widget<Text>(find.text('일정순'));
+    final calText = tester.widget<Text>(find.text('캘린더'));
+    expect(listText.maxLines, 1);
+    expect(listText.softWrap, isFalse);
+    expect(calText.maxLines, 1);
+    expect(calText.softWrap, isFalse);
+
+    await tester.tap(find.text('캘린더'));
+    await tester.pump();
+    expect(current, isTrue);
+  });
+
+  testWidgets('ThemedDateField.showPickerDialog returns normalized local date',
+      (tester) async {
+    DateTime? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                picked = await ThemedDateField.showPickerDialog(
+                  context,
+                  initialDate: DateTime(2026, 12, 24, 15, 30),
+                );
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('25'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('완료'));
+    await tester.pumpAndSettle();
+
+    expect(picked, DateTime(2026, 12, 25));
+  });
 }

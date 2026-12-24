@@ -14,9 +14,29 @@ class AdminScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminScreenState extends ConsumerState<AdminScreen> {
+  static const _roleTargetFilters = ['전체', '주최자', '참가자', '게스트'];
+  static const _reservationSortOptions = [
+    '일정 임박순',
+    '최신 일정순',
+    '참가자 많은순',
+    '제목순',
+  ];
+  static const _participantSortOptions = [
+    '일정 날짜순',
+    '유저 이름순',
+    '일정 제목순',
+    '구분순(주최자·참가자·게스트)',
+  ];
+
   int _tab = 0;
   final _searchCtrl = TextEditingController();
+  final _reservationSearchCtrl = TextEditingController();
+  final _participantSearchCtrl = TextEditingController();
   UserRole? _roleFilter;
+  String _reservationRoleFilter = '전체';
+  String _reservationSort = '일정 임박순';
+  String _participantRoleFilter = '전체';
+  String _participantSort = '일정 날짜순';
 
   @override
   void initState() {
@@ -31,7 +51,79 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _reservationSearchCtrl.dispose();
+    _participantSearchCtrl.dispose();
     super.dispose();
+  }
+
+  static List<String> _dateTokens(DateTime dt) {
+    final local = dt.toLocal();
+    final y = local.year;
+    final m = local.month;
+    final d = local.day;
+    final mm = m.toString().padLeft(2, '0');
+    final dd = d.toString().padLeft(2, '0');
+    return [
+      '$y-$mm-$dd',
+      '$y.$mm.$dd',
+      '$y/$mm/$dd',
+      '$y-$m-$d',
+      '$y.$m.$d',
+      '$mm-$dd',
+      '$mm.$dd',
+      '$m.$d',
+      '$m-$d',
+      '$m월 $d일',
+      '$m월$d일',
+      '$y년 $m월 $d일',
+    ];
+  }
+
+  static bool _matchesDateQuery(Reservation r, String queryLower) {
+    if (queryLower.isEmpty) return true;
+    if (r.scheduleDateLabel.toLowerCase().contains(queryLower) ||
+        r.fullScheduleDateTimeLabel.toLowerCase().contains(queryLower) ||
+        r.dateLabel.toLowerCase().contains(queryLower) ||
+        r.fullDateTimeLabel.toLowerCase().contains(queryLower)) {
+      return true;
+    }
+    for (final token in _dateTokens(r.startDate)) {
+      if (token.toLowerCase().contains(queryLower)) return true;
+    }
+    if (r.endDate != null) {
+      for (final token in _dateTokens(r.endDate!)) {
+        if (token.toLowerCase().contains(queryLower)) return true;
+      }
+    }
+    return false;
+  }
+
+  static String _participantCategory(Participant p) {
+    if (p.isHost) return '주최자';
+    if (p.isGuest) return '게스트';
+    return '참가자';
+  }
+
+  static int _participantRoleRank(Participant p) {
+    if (p.isHost) return 0;
+    if (!p.isGuest) return 1;
+    return 2;
+  }
+
+  static String _participantRoleTagLabel(Participant p) {
+    if (p.isHost) return '[주최자]';
+    if (p.isGuest) return '[게스트 · 초대: ${p.invitedBy ?? '-'}]';
+    return '[참가자]';
+  }
+
+  static String _resolveHostDisplay(Reservation r) {
+    final trimmed = r.hostName.trim();
+    if (trimmed.isNotEmpty) return trimmed;
+    final hostP = r.participants.where((p) => p.isHost).toList();
+    if (hostP.isNotEmpty && hostP.first.name.trim().isNotEmpty) {
+      return hostP.first.name.trim();
+    }
+    return '-';
   }
 
   @override
@@ -122,6 +214,33 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                     style: TextStyle(color: AppColors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 22),
+                  if (!isWide) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('회원'),
+                          selected: _tab == 0,
+                          selectedColor: AppColors.secondaryContainer,
+                          onSelected: (_) => setState(() => _tab = 0),
+                        ),
+                        ChoiceChip(
+                          label: const Text('예약'),
+                          selected: _tab == 1,
+                          selectedColor: AppColors.secondaryContainer,
+                          onSelected: (_) => setState(() => _tab = 1),
+                        ),
+                        ChoiceChip(
+                          label: const Text('참가 신청'),
+                          selected: _tab == 2,
+                          selectedColor: AppColors.secondaryContainer,
+                          onSelected: (_) => setState(() => _tab = 2),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -354,76 +473,315 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   }
 
   Widget _buildReservationsTab(List<Reservation> reservations) {
+    final q = _reservationSearchCtrl.text.trim().toLowerCase();
+
+    final filtered = reservations.where((r) {
+      final hostName = _resolveHostDisplay(r).toLowerCase();
+      final hostParticipants =
+          r.participants.where((p) => p.isHost).map((p) => p.name.toLowerCase());
+      final memberParticipants = r.participants
+          .where((p) => !p.isHost && !p.isGuest)
+          .map((p) => p.name.toLowerCase())
+          .toList();
+      final guestParticipants = r.participants
+          .where((p) => !p.isHost && p.isGuest)
+          .map((p) => p.name.toLowerCase())
+          .toList();
+
+      if (_reservationRoleFilter == '주최자') {
+        final hasHost = hostName != '-' || hostParticipants.isNotEmpty;
+        if (!hasHost) return false;
+        if (q.isEmpty) return true;
+        return hostName.contains(q) ||
+            hostParticipants.any((n) => n.contains(q)) ||
+            r.title.toLowerCase().contains(q) ||
+            _matchesDateQuery(r, q);
+      }
+      if (_reservationRoleFilter == '참가자') {
+        if (memberParticipants.isEmpty) return false;
+        if (q.isEmpty) return true;
+        return memberParticipants.any((n) => n.contains(q)) ||
+            r.title.toLowerCase().contains(q) ||
+            _matchesDateQuery(r, q);
+      }
+      if (_reservationRoleFilter == '게스트') {
+        if (guestParticipants.isEmpty) return false;
+        if (q.isEmpty) return true;
+        return guestParticipants.any((n) => n.contains(q)) ||
+            r.title.toLowerCase().contains(q) ||
+            _matchesDateQuery(r, q);
+      }
+
+      if (q.isEmpty) return true;
+      return r.title.toLowerCase().contains(q) ||
+          _matchesDateQuery(r, q) ||
+          hostName.contains(q) ||
+          r.participants.any((p) => p.name.toLowerCase().contains(q));
+    }).toList();
+
+    filtered.sort((a, b) {
+      return switch (_reservationSort) {
+        '최신 일정순' => b.startDate.compareTo(a.startDate),
+        '참가자 많은순' => () {
+            final cmp = b.participants.length.compareTo(a.participants.length);
+            return cmp != 0 ? cmp : a.startDate.compareTo(b.startDate);
+          }(),
+        '제목순' => a.title.compareTo(b.title),
+        _ => a.startDate.compareTo(b.startDate),
+      };
+    });
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          '전체 예약 관리',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        Row(
+          children: [
+            const Text(
+              '전체 예약 관리',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.secondaryContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '예약 ${filtered.length}건',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
-        ...reservations.map((r) {
-          return ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(r.title,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text('${r.dateLabel} · 참가 ${r.participants.length}명'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton(
-                  onPressed: () =>
-                      context.go('/reservations/new?edit=${r.id}'),
-                  child: const Text('편집',
-                      style: TextStyle(color: AppColors.primaryStrong)),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline,
-                      color: AppColors.primaryStrong),
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('예약을 삭제할까요?'),
-                        content: const Text('삭제한 예약은 되돌릴 수 없어요.'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(false),
-                            child: const Text('취소'),
+        TextField(
+          key: const Key('admin-reservations-search'),
+          controller: _reservationSearchCtrl,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: '일정 제목, 주최자/참가자/게스트 이름, 날짜(예: 12월 30일, 2026-12-30)로 검색',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: _reservationSearchCtrl.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      _reservationSearchCtrl.clear();
+                      setState(() {});
+                    },
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ..._roleTargetFilters.map((label) {
+              return ChoiceChip(
+                label: Text(label),
+                selected: _reservationRoleFilter == label,
+                selectedColor: AppColors.secondaryContainer,
+                onSelected: (_) =>
+                    setState(() => _reservationRoleFilter = label),
+              );
+            }),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainer,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.outlineVariant),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  key: const Key('admin-reservations-sort'),
+                  value: _reservationSort,
+                  isDense: true,
+                  items: _reservationSortOptions
+                      .map(
+                        (opt) => DropdownMenuItem<String>(
+                          value: opt,
+                          child: Text(
+                            opt,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                          FilledButton(
-                            onPressed: () => Navigator.of(ctx).pop(true),
-                            child: const Text('삭제하기'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirmed != true || !mounted) return;
-                    try {
-                      await ref
-                          .read(reservationsProvider.notifier)
-                          .deleteReservationAsync(r.id);
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('예약을 삭제했어요.')),
-                        );
-                      }
-                    } on ApiException catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(e.message)),
-                        );
-                      }
-                    } catch (_) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('예약을 삭제하지 못했습니다.')),
-                        );
-                      }
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (next) {
+                    if (next != null) {
+                      setState(() => _reservationSort = next);
                     }
                   },
                 ),
-              ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                '조건에 맞는 예약이 없습니다.',
+                style: TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+            ),
+          ),
+        ...filtered.map((r) {
+          final hostDisplay = _resolveHostDisplay(r);
+          final memberNames = r.participants
+              .where((p) => !p.isHost && !p.isGuest)
+              .map((p) => p.name)
+              .where((n) => n.trim().isNotEmpty)
+              .toList();
+          final guestNames = r.participants
+              .where((p) => !p.isHost && p.isGuest)
+              .map((p) => p.name)
+              .where((n) => n.trim().isNotEmpty)
+              .toList();
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          InkWell(
+                            onTap: () => context.go('/reservations/${r.id}'),
+                            child: Text(
+                              r.title,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${r.scheduleDateLabel} · 참가 ${r.participants.length}명',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              _UserRoleTagChip(
+                                label: '[주최자: $hostDisplay]',
+                                category: '주최자',
+                              ),
+                              if (memberNames.isNotEmpty)
+                                _UserRoleTagChip(
+                                  label: '[참가자: ${memberNames.join(', ')}]',
+                                  category: '참가자',
+                                ),
+                              if (guestNames.isNotEmpty)
+                                _UserRoleTagChip(
+                                  label: '[게스트: ${guestNames.join(', ')}]',
+                                  category: '게스트',
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: () =>
+                              context.go('/reservations/new?edit=${r.id}'),
+                          child: const Text(
+                            '편집',
+                            style: TextStyle(color: AppColors.primaryStrong),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: AppColors.primaryStrong,
+                          ),
+                          onPressed: () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('예약을 삭제할까요?'),
+                                content:
+                                    const Text('삭제한 예약은 되돌릴 수 없어요.'),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(false),
+                                    child: const Text('취소'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(true),
+                                    child: const Text('삭제하기'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true || !mounted) return;
+                            try {
+                              await ref
+                                  .read(reservationsProvider.notifier)
+                                  .deleteReservationAsync(r.id);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('예약을 삭제했어요.'),
+                                  ),
+                                );
+                              }
+                            } on ApiException catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(e.message)),
+                                );
+                              }
+                            } catch (_) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('예약을 삭제하지 못했습니다.'),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           );
         }),
@@ -432,29 +790,310 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   }
 
   Widget _buildParticipantsTab(List<Reservation> reservations) {
-    final rows = reservations
-        .expand((r) => r.participants.map((p) => (r.title, p)))
+    final q = _participantSearchCtrl.text.trim().toLowerCase();
+    final allRows = reservations
+        .expand((r) => r.participants.map((p) => (reservation: r, participant: p)))
         .toList();
+
+    final filtered = allRows.where((entry) {
+      final r = entry.reservation;
+      final p = entry.participant;
+      final cat = _participantCategory(p);
+      if (_participantRoleFilter != '전체' && cat != _participantRoleFilter) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return p.name.toLowerCase().contains(q) ||
+          (p.invitedBy ?? '').toLowerCase().contains(q) ||
+          r.title.toLowerCase().contains(q) ||
+          _matchesDateQuery(r, q);
+    }).toList();
+
+    filtered.sort((a, b) {
+      return switch (_participantSort) {
+        '유저 이름순' => () {
+            final cmp = a.participant.name.compareTo(b.participant.name);
+            return cmp != 0
+                ? cmp
+                : a.reservation.startDate.compareTo(b.reservation.startDate);
+          }(),
+        '일정 제목순' => () {
+            final cmp = a.reservation.title.compareTo(b.reservation.title);
+            return cmp != 0
+                ? cmp
+                : a.participant.name.compareTo(b.participant.name);
+          }(),
+        '구분순(주최자·참가자·게스트)' => () {
+            final cmp = _participantRoleRank(a.participant)
+                .compareTo(_participantRoleRank(b.participant));
+            if (cmp != 0) return cmp;
+            return a.participant.name.compareTo(b.participant.name);
+          }(),
+        _ => () {
+            final cmp =
+                a.reservation.startDate.compareTo(b.reservation.startDate);
+            if (cmp != 0) return cmp;
+            final roleCmp = _participantRoleRank(a.participant)
+                .compareTo(_participantRoleRank(b.participant));
+            if (roleCmp != 0) return roleCmp;
+            return a.participant.name.compareTo(b.participant.name);
+          }(),
+      };
+    });
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          '참가 신청 현황',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        Row(
+          children: [
+            const Text(
+              '참가 신청 현황',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.secondaryContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '신청 ${filtered.length}건',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
-        ...rows.map((entry) {
-          final (title, p) = entry;
-          return ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(p.name,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(
-              p.isGuest ? '$title · 게스트 (초대: ${p.invitedBy ?? '-'})' : title,
+        TextField(
+          key: const Key('admin-participants-search'),
+          controller: _participantSearchCtrl,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: '유저 이름, 일정 제목, 날짜(예: 12월 30일, 2026-12-30)로 검색',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: _participantSearchCtrl.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      _participantSearchCtrl.clear();
+                      setState(() {});
+                    },
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ..._roleTargetFilters.map((label) {
+              return ChoiceChip(
+                label: Text(label),
+                selected: _participantRoleFilter == label,
+                selectedColor: AppColors.secondaryContainer,
+                onSelected: (_) =>
+                    setState(() => _participantRoleFilter = label),
+              );
+            }),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainer,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.outlineVariant),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  key: const Key('admin-participants-sort'),
+                  value: _participantSort,
+                  isDense: true,
+                  items: _participantSortOptions
+                      .map(
+                        (opt) => DropdownMenuItem<String>(
+                          value: opt,
+                          child: Text(
+                            opt,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (next) {
+                    if (next != null) {
+                      setState(() => _participantSort = next);
+                    }
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                '조건에 맞는 참가 신청 내역이 없습니다.',
+                style: TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+            ),
+          ),
+        ...filtered.map((entry) {
+          final r = entry.reservation;
+          final p = entry.participant;
+          final cat = _participantCategory(p);
+          final roleTag = _participantRoleTagLabel(p);
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          p.name,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
+                          ),
+                        ),
+                        _UserRoleTagChip(
+                          label: roleTag,
+                          category: cat,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text(
+                          '참가 일정',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                        Material(
+                          color: AppColors.secondaryContainer,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            side: BorderSide(
+                              color: AppColors.primaryStrong
+                                  .withValues(alpha: 0.35),
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            key: Key('admin-schedule-chip-${r.id}-${p.id}'),
+                            onTap: () => context.go('/reservations/${r.id}'),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.event_note_outlined,
+                                    size: 13,
+                                    color: AppColors.primaryStrong,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      r.title,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primaryStrong,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          r.scheduleDateLabel,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           );
         }),
       ],
+    );
+  }
+}
+
+class _UserRoleTagChip extends StatelessWidget {
+  const _UserRoleTagChip({
+    required this.label,
+    required this.category,
+  });
+
+  final String label;
+  final String category;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (category) {
+      '주최자' => (AppColors.primaryStrong, Colors.white),
+      '게스트' => (AppColors.tertiaryContainer, AppColors.onTertiaryContainer),
+      _ => (AppColors.surfaceContainerHigh, AppColors.onSurface),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: fg,
+        ),
+      ),
     );
   }
 }

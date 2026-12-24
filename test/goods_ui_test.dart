@@ -2,6 +2,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'package:newchisan_frontend/main.dart';
 import 'package:newchisan_frontend/models/models.dart';
@@ -12,6 +13,9 @@ import 'package:newchisan_frontend/widgets/goods_filter_dialog.dart';
 import 'package:newchisan_frontend/widgets/image_lightbox.dart';
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('ko_KR');
+  });
   testWidgets(
       'Goods detail uses 4:3 BoxFit.contain photos and opens ImageLightbox with navigation and ESC',
       (WidgetTester tester) async {
@@ -323,12 +327,223 @@ void main() {
     await tester.tap(find.byTooltip('검색 필터'));
     await tester.pumpAndSettle();
 
-    final tops = ['전체', '굿즈명', '전달자', '수령자']
+    final targetTops = ['전체', '굿즈명', '전달자', '수령자']
         .map((l) => tester
             .getTopLeft(find.widgetWithText(ChoiceChip, l).first)
             .dy)
         .toSet();
-    expect(tops.length, 1);
+    expect(targetTops.length, 1);
+
+    final statusTops = ['전체', '수령 대기', '수령 완료']
+        .map((l) => tester
+            .getTopLeft(find.widgetWithText(ChoiceChip, l).last)
+            .dy)
+        .toSet();
+    expect(statusTops.length, 1);
+
+    // Narrow mobile (360px): wraps cleanly to at most 2 lines without overflow.
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('검색 필터'));
+    await tester.pumpAndSettle();
+    final mobileTops = ['전체', '굿즈명', '전달자', '수령자']
+        .map((l) => tester
+            .getTopLeft(find.widgetWithText(ChoiceChip, l).first)
+            .dy)
+        .toSet();
+    expect(mobileTops.length, lessThanOrEqualTo(2));
+  });
+
+  testWidgets(
+      'Editing received goods receiver shows reset banner and resets status to pending',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NewchisanApp)),
+    );
+    container.read(goodsProvider.notifier).addGoods(
+          name: '리셋 테스트 굿즈',
+          giver: '최하늘',
+          receiver: '박지호',
+          receivers: const [GoodsReceiver(id: 'm-2', nickname: '박지호')],
+          description: '수령자 변경 리셋 확인',
+        );
+    final goodsId = container.read(goodsProvider).first.id;
+    container.read(goodsProvider.notifier).verifyReceipt(goodsId);
+
+    appRouter.go('/goods');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('굿즈 관리').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('수정'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('수령자를 변경하면 수령 상태가 "수령 대기"로 초기화됩니다.'),
+      findsNothing,
+    );
+
+    // Replace @박지호 with @윤지민
+    final dialogFinder = find.byType(AlertDialog);
+    final chipInDialog =
+        find.descendant(of: dialogFinder, matching: find.byType(InputChip));
+    tester.widget<InputChip>(chipInDialog).onDeleted!();
+    await tester.pumpAndSettle();
+
+    final mentionField =
+        find.descendant(of: dialogFinder, matching: find.byType(TextField)).at(2);
+    await tester.enterText(mentionField, '@윤');
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: dialogFinder,
+        matching: find.widgetWithText(ListTile, '@윤지민'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('수령자를 변경하면 수령 상태가 "수령 대기"로 초기화됩니다.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, '저장'));
+    await tester.pumpAndSettle();
+
+    final updated =
+        container.read(goodsProvider).firstWhere((g) => g.id == goodsId);
+    expect(updated.isReceived, isFalse);
+    expect(updated.receivedDate, '미수령');
+    expect(updated.verificationPhotoAsset, isNull);
+    expect(updated.receivers.map((r) => r.id), ['m-3']);
+
+    // New receiver 윤지민 can now verify receipt
+    container
+        .read(currentUserProvider.notifier)
+        .login(email: 'jimin@example.com');
+    await tester.pumpAndSettle();
+    final verifyBtn = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '수령 인증하기'),
+    );
+    expect(verifyBtn.onPressed, isNotNull);
+  });
+
+  testWidgets(
+      'AdminScreen shows schedule category chip and supports search/filter/sort on reservations and participants',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NewchisanApp)),
+    );
+    container
+        .read(currentUserProvider.notifier)
+        .login(email: 'jimin@example.com');
+    container.read(roleProvider.notifier).setRole(UserRole.admin);
+    await tester.pumpAndSettle();
+
+    appRouter.go('/admin');
+    await tester.pumpAndSettle();
+
+    // Reservations tab: search by date & role tag chips
+    await tester.tap(find.text('예약'));
+    await tester.pumpAndSettle();
+    expect(find.text('전체 예약 관리'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('admin-reservations-search')),
+      '11월 14일',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('가을 독서 모임'), findsOneWidget);
+
+    // Participants tab: category chip + role filter + search
+    await tester.tap(find.text('참가 신청'));
+    await tester.pumpAndSettle();
+    expect(find.text('참가 신청 현황'), findsOneWidget);
+    expect(find.text('참가 일정'), findsWidgets);
+    expect(find.byIcon(Icons.event_note_outlined), findsWidgets);
+
+    // Filter by 게스트 role chip
+    await tester.tap(find.widgetWithText(ChoiceChip, '게스트'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('[게스트 · 초대:'), findsWidgets);
+  });
+
+  testWidgets(
+      'TempUseListScreen supports calendar filter without auto-jump and author edit/delete',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NewchisanApp)),
+    );
+    final createdId = container.read(tempUsesProvider.notifier).addTempUse(
+          date: DateTime(2026, 11, 25),
+          detailPurpose: '캘린더 편집 테스트용 임시 사용',
+          requester: '최하늘',
+          startTime: '13:00',
+          endTime: '15:00',
+        );
+
+    appRouter.go('/temp-use');
+    await tester.pumpAndSettle();
+
+    // Switch to calendar mode
+    await tester.tap(find.text('캘린더'));
+    await tester.pumpAndSettle();
+    expect(find.text('이 날짜로 등록'), findsOneWidget);
+
+    // Tap day 25 on calendar: filters list without navigating to /temp-use/new
+    await tester.tap(find.text('25').last);
+    await tester.pumpAndSettle();
+    expect(find.text('임시 사용 등록'), findsOneWidget);
+    expect(find.text('캘린더 편집 테스트용 임시 사용'), findsOneWidget);
+    expect(find.text('굿즈 정리와 포장'), findsNothing);
+
+    // Edit author's own temp-use item
+    await tester.tap(find.byTooltip('임시 사용 수정'));
+    await tester.pumpAndSettle();
+    expect(find.text('임시 사용 수정'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '수정된 임시 사용 목적');
+    await tester.tap(find.text('임시 사용 수정하기'));
+    await tester.pumpAndSettle();
+
+    final edited =
+        container.read(tempUsesProvider).firstWhere((e) => e.id == createdId);
+    expect(edited.detailPurpose, '수정된 임시 사용 목적');
+
+    // Delete author's own temp-use item
+    await tester.tap(find.byTooltip('임시 사용 삭제').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '삭제'));
+    await tester.pumpAndSettle();
+
+    expect(
+      container.read(tempUsesProvider).where((e) => e.id == createdId),
+      isEmpty,
+    );
   });
 }
 

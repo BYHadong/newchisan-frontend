@@ -58,6 +58,16 @@ class Participant {
   }
 }
 
+String formatDurationKo(Duration d) {
+  final totalMinutes = d.inMinutes;
+  if (totalMinutes <= 0) return '';
+  final hours = totalMinutes ~/ 60;
+  final minutes = totalMinutes % 60;
+  if (hours > 0 && minutes > 0) return '${hours}시간 ${minutes}분';
+  if (hours > 0) return '${hours}시간';
+  return '${minutes}분';
+}
+
 class Reservation {
   const Reservation({
     required this.id,
@@ -92,6 +102,61 @@ class Reservation {
   final String imageAsset;
   final List<Participant> participants;
   final String inviteToken;
+
+  String get scheduleDateLabel {
+    final end = endDate;
+    if (end == null || !end.isAfter(startDate)) return dateLabel;
+    return _formatScheduleRange(startDate.toLocal(), end.toLocal(), includeYear: false);
+  }
+
+  String get fullScheduleDateTimeLabel {
+    final end = endDate;
+    if (end == null || !end.isAfter(startDate)) return fullDateTimeLabel;
+    return _formatScheduleRange(startDate.toLocal(), end.toLocal(), includeYear: true);
+  }
+
+  bool occursOnDay(DateTime day) {
+    final dayStart = DateTime(day.year, day.month, day.day);
+    final dayEnd = dayStart.add(const Duration(days: 1));
+    final localStart = startDate.toLocal();
+    final end = endDate;
+    if (end != null && end.isAfter(startDate)) {
+      final localEnd = end.toLocal();
+      return localStart.isBefore(dayEnd) && localEnd.isAfter(dayStart);
+    }
+    return localStart.year == day.year &&
+        localStart.month == day.month &&
+        localStart.day == day.day;
+  }
+
+  static String _formatScheduleRange(
+    DateTime startLocal,
+    DateTime endLocal, {
+    required bool includeYear,
+  }) {
+    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+    final wd = weekdays[startLocal.weekday - 1];
+    String hhmm(DateTime dt) =>
+        '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+
+    final startDay = DateTime(startLocal.year, startLocal.month, startLocal.day);
+    final endDay = DateTime(endLocal.year, endLocal.month, endLocal.day);
+    final dayDiff = endDay.difference(startDay).inDays;
+
+    final dur = formatDurationKo(endLocal.difference(startLocal));
+    final durSuffix = dur.isNotEmpty ? ' ($dur)' : '';
+    final yearPrefix = includeYear ? '${startLocal.year}년 ' : '';
+    final datePrefix =
+        '$yearPrefix${startLocal.month}월 ${startLocal.day}일 ($wd) · ';
+
+    if (dayDiff == 0) {
+      return '$datePrefix${hhmm(startLocal)} ~ ${hhmm(endLocal)}$durSuffix';
+    }
+    if (dayDiff == 1) {
+      return '$datePrefix${hhmm(startLocal)} ~ 익일 ${hhmm(endLocal)}$durSuffix';
+    }
+    return '$datePrefix${hhmm(startLocal)} ~ ${endLocal.month}월 ${endLocal.day}일 ${hhmm(endLocal)}$durSuffix';
+  }
 
   Reservation copyWith({
     String? id,
@@ -172,7 +237,8 @@ class InviteDetails {
     this.participants = const [],
     this.expiresAt,
     this.isExpired = false,
-  });
+    bool? canRegister,
+  }) : canRegister = canRegister ?? !isExpired;
 
   final String token;
   final String inviterName;
@@ -180,6 +246,7 @@ class InviteDetails {
   final List<Participant> participants;
   final DateTime? expiresAt;
   final bool isExpired;
+  final bool canRegister;
 
   factory InviteDetails.fromJson(Map<String, dynamic> json) {
     final reservationJson = json['reservation'] is Map<String, dynamic>
@@ -200,6 +267,9 @@ class InviteDetails {
       expiresAt: DateTime.tryParse(json['expires_at']?.toString() ?? '')
           ?.toLocal(),
       isExpired: json['is_expired'] == true,
+      canRegister: json['can_register'] is bool
+          ? json['can_register'] as bool
+          : json['is_expired'] != true,
     );
   }
 }
@@ -316,6 +386,7 @@ class GoodsItem {
     List<GoodsReceiver>? receivers,
     String? receivedDate,
     String? verificationPhotoAsset,
+    bool clearVerificationPhoto = false,
     bool? isReceived,
   }) {
     final nextReceivers = receivers ?? this.receivers;
@@ -337,8 +408,9 @@ class GoodsItem {
       receivedDate: receivedDate ?? this.receivedDate,
       description: description ?? this.description,
       photoAssets: photoAssets ?? this.photoAssets,
-      verificationPhotoAsset:
-          verificationPhotoAsset ?? this.verificationPhotoAsset,
+      verificationPhotoAsset: clearVerificationPhoto
+          ? null
+          : (verificationPhotoAsset ?? this.verificationPhotoAsset),
       isReceived: isReceived ?? this.isReceived,
     );
   }
@@ -382,6 +454,7 @@ class TempUseItem {
     required this.detailPurpose,
     required this.requester,
     required this.createdAt,
+    this.createdById,
     this.startTime,
     this.endTime,
     this.isCompleted = false,
@@ -395,15 +468,61 @@ class TempUseItem {
   final String detailPurpose;
   final String requester;
   final String createdAt;
+  final String? createdById;
   final String? startTime;
   final String? endTime;
   final bool isCompleted;
+
+  TempUseItem copyWith({
+    DateTime? date,
+    String? dateLabel,
+    String? fullDateLabel,
+    String? purpose,
+    String? detailPurpose,
+    String? requester,
+    String? createdAt,
+    String? createdById,
+    String? startTime,
+    String? endTime,
+    bool? isCompleted,
+  }) {
+    return TempUseItem(
+      id: id,
+      date: date ?? this.date,
+      dateLabel: dateLabel ?? this.dateLabel,
+      fullDateLabel: fullDateLabel ?? this.fullDateLabel,
+      purpose: purpose ?? this.purpose,
+      detailPurpose: detailPurpose ?? this.detailPurpose,
+      requester: requester ?? this.requester,
+      createdAt: createdAt ?? this.createdAt,
+      createdById: createdById ?? this.createdById,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      isCompleted: isCompleted ?? this.isCompleted,
+    );
+  }
 
   String? get timeRangeLabel {
     if (startTime != null && endTime != null) {
       return '$startTime–$endTime';
     }
     return startTime ?? endTime;
+  }
+
+  String? get durationLabel {
+    if (startTime == null || endTime == null) return null;
+    final sParts = startTime!.split(':');
+    final eParts = endTime!.split(':');
+    if (sParts.length < 2 || eParts.length < 2) return null;
+    final sH = int.tryParse(sParts[0]);
+    final sM = int.tryParse(sParts[1]);
+    final eH = int.tryParse(eParts[0]);
+    final eM = int.tryParse(eParts[1]);
+    if (sH == null || sM == null || eH == null || eM == null) return null;
+    final diff = (eH * 60 + eM) - (sH * 60 + sM);
+    if (diff <= 0) return null;
+    final formatted = formatDurationKo(Duration(minutes: diff));
+    return formatted.isEmpty ? null : formatted;
   }
 
   String get displayDateLabel {
@@ -441,6 +560,7 @@ class TempUseItem {
       detailPurpose: (json['detail_purpose'] ?? '').toString(),
       requester: (json['requester'] ?? '').toString(),
       createdAt: (json['created_at'] ?? '').toString(),
+      createdById: (json['created_by_id'] ?? json['createdById'])?.toString(),
       startTime: _normalizeTime(json['start_time'] ?? json['startTime']),
       endTime: _normalizeTime(json['end_time'] ?? json['endTime']),
       isCompleted: json['is_completed'] == true,

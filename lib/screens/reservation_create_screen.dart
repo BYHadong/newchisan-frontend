@@ -340,40 +340,99 @@ class _ReservationCreateScreenState
                                       ),
                               ),
                               const SizedBox(height: 16),
-                              Wrap(
-                                spacing: 12,
-                                runSpacing: 12,
-                                children: [
-                                  SizedBox(
-                                    width: isCompact ? double.infinity : 200,
-                                    child: ThemedDateField(
-                                      label: '날짜',
-                                      value: _selectedDate,
-                                      firstDate: DateTime(2026, 1, 1),
-                                      lastDate: DateTime(2027, 12, 31),
-                                      onChanged: (picked) =>
-                                          setState(() => _selectedDate = picked),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: isCompact ? 150 : 160,
-                                    child: ThemedTimeField(
-                                      label: '시작 시간',
-                                      value: _startTime,
-                                      onChanged: (picked) =>
-                                          setState(() => _startTime = picked),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: isCompact ? 150 : 160,
-                                    child: ThemedTimeField(
-                                      label: '종료 시간',
-                                      value: _endTime,
-                                      onChanged: (picked) =>
-                                          setState(() => _endTime = picked),
-                                    ),
-                                  ),
-                                ],
+                              Builder(
+                                builder: (context) {
+                                  final startMins =
+                                      _startTime.hour * 60 + _startTime.minute;
+                                  final endMins =
+                                      _endTime.hour * 60 + _endTime.minute;
+                                  final isSameTime = startMins == endMins;
+                                  final crossesMidnight = endMins < startMins;
+                                  final startAt = DateTime(
+                                    _selectedDate.year,
+                                    _selectedDate.month,
+                                    _selectedDate.day,
+                                    _startTime.hour,
+                                    _startTime.minute,
+                                  );
+                                  final endDay = crossesMidnight
+                                      ? _selectedDate
+                                          .add(const Duration(days: 1))
+                                      : _selectedDate;
+                                  final endAt = DateTime(
+                                    endDay.year,
+                                    endDay.month,
+                                    endDay.day,
+                                    _endTime.hour,
+                                    _endTime.minute,
+                                  );
+                                  final durationText = formatDurationKo(
+                                    endAt.difference(startAt),
+                                  );
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Wrap(
+                                        spacing: 12,
+                                        runSpacing: 12,
+                                        children: [
+                                          SizedBox(
+                                            width: isCompact
+                                                ? double.infinity
+                                                : 200,
+                                            child: ThemedDateField(
+                                              label: '날짜',
+                                              value: _selectedDate,
+                                              firstDate: DateTime(2026, 1, 1),
+                                              lastDate: DateTime(2027, 12, 31),
+                                              onChanged: (picked) => setState(
+                                                () => _selectedDate = picked,
+                                              ),
+                                            ),
+                                          ),
+                                          SizedBox(
+                                            width: isCompact ? 150 : 160,
+                                            child: ThemedTimeField(
+                                              label: '시작 시간',
+                                              value: _startTime,
+                                              onChanged: (picked) => setState(
+                                                () => _startTime = picked,
+                                              ),
+                                            ),
+                                          ),
+                                          SizedBox(
+                                            width: isCompact ? 150 : 160,
+                                            child: ThemedTimeField(
+                                              label: '종료 시간',
+                                              value: _endTime,
+                                              onChanged: (picked) => setState(
+                                                () => _endTime = picked,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        isSameTime
+                                            ? '종료 시간은 시작 시간과 달라야 합니다.'
+                                            : crossesMidnight
+                                                ? '익일 종료 · 총 $durationText'
+                                                : '총 $durationText',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: isSameTime
+                                              ? Colors.red.shade700
+                                              : crossesMidnight
+                                                  ? AppColors.primaryStrong
+                                                  : AppColors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
                               ),
                               const SizedBox(height: 16),
                               const Text(
@@ -408,6 +467,22 @@ class _ReservationCreateScreenState
                                                 .validate()) {
                                               return;
                                             }
+                                            final startMins =
+                                                _startTime.hour * 60 +
+                                                    _startTime.minute;
+                                            final endMins = _endTime.hour * 60 +
+                                                _endTime.minute;
+                                            if (startMins == endMins) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                    '종료 시간은 시작 시간과 달라야 합니다.',
+                                                  ),
+                                                ),
+                                              );
+                                              return;
+                                            }
                                             final startAt = DateTime(
                                               _selectedDate.year,
                                               _selectedDate.month,
@@ -415,10 +490,15 @@ class _ReservationCreateScreenState
                                               _startTime.hour,
                                               _startTime.minute,
                                             );
+                                            final endDay = endMins < startMins
+                                                ? _selectedDate.add(
+                                                    const Duration(days: 1),
+                                                  )
+                                                : _selectedDate;
                                             final endAt = DateTime(
-                                              _selectedDate.year,
-                                              _selectedDate.month,
-                                              _selectedDate.day,
+                                              endDay.year,
+                                              endDay.month,
+                                              endDay.day,
                                               _endTime.hour,
                                               _endTime.minute,
                                             );

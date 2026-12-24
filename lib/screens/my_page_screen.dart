@@ -538,7 +538,7 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                                       title: Text(r.title,
                                           style: const TextStyle(
                                               fontWeight: FontWeight.w700)),
-                                      subtitle: Text(r.dateLabel),
+                                      subtitle: Text(r.scheduleDateLabel),
                                       trailing: _reservationTrailing(r, user),
                                       onTap: () =>
                                           context.go('/reservations/${r.id}'),
@@ -631,7 +631,7 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                                       title: Text(r.title,
                                           style: const TextStyle(
                                               fontWeight: FontWeight.w700)),
-                                      subtitle: Text(r.dateLabel),
+                                      subtitle: Text(r.scheduleDateLabel),
                                       trailing: _reservationTrailing(r, user),
                                       onTap: () =>
                                           context.go('/reservations/${r.id}'),

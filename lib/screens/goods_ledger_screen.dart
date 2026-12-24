@@ -1604,14 +1604,42 @@ class _GoodsEditDialogState extends ConsumerState<_GoodsEditDialog> {
   late final TextEditingController _descCtrl;
   final _mentionCtrl = TextEditingController();
   final _pickerKey = GlobalKey<_ReceiverPickerState>();
+  late List<GoodsReceiver> _initialReceivers;
   late List<GoodsReceiver> _receivers;
   bool _saving = false;
+
+  List<String> _receiverTokens(List<GoodsReceiver> list) {
+    final members = ref.read(membersProvider);
+    final tokens = list.map((r) {
+      final id = r.id.trim();
+      if (id.isNotEmpty) return 'id:$id';
+      final matched = members
+          .where((m) => m.name.toLowerCase() == r.nickname.trim().toLowerCase())
+          .toList();
+      if (matched.isNotEmpty) return 'id:${matched.first.id}';
+      return 'nick:${r.nickname.trim().toLowerCase()}';
+    }).toList()
+      ..sort();
+    return tokens;
+  }
+
+  bool get _willResetReceiptStatus {
+    if (!widget.item.isReceived) return false;
+    final before = _receiverTokens(_initialReceivers);
+    final after = _receiverTokens(_receivers);
+    if (before.length != after.length) return true;
+    for (var i = 0; i < before.length; i++) {
+      if (before[i] != after[i]) return true;
+    }
+    return false;
+  }
 
   @override
   void initState() {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.item.name);
     _descCtrl = TextEditingController(text: widget.item.description);
+    final members = ref.read(membersProvider);
     if (widget.item.receivers.isNotEmpty) {
       _receivers = [...widget.item.receivers];
     } else {
@@ -1619,12 +1647,22 @@ class _GoodsEditDialogState extends ConsumerState<_GoodsEditDialog> {
       final names = widget.item.receiverNames;
       _receivers = [
         for (var i = 0; i < names.length; i++)
-          GoodsReceiver(
-            id: (i == 0 && ids != null) ? ids : '',
-            nickname: names[i],
-          ),
+          () {
+            final directId = (i == 0 && ids != null && ids.isNotEmpty)
+                ? ids
+                : members
+                    .where(
+                        (m) => m.name.toLowerCase() == names[i].toLowerCase())
+                    .map((m) => m.id)
+                    .firstOrNull;
+            return GoodsReceiver(
+              id: directId ?? '',
+              nickname: names[i],
+            );
+          }(),
       ];
     }
+    _initialReceivers = [..._receivers];
   }
 
   @override
@@ -1696,6 +1734,41 @@ class _GoodsEditDialogState extends ConsumerState<_GoodsEditDialog> {
                 selected: _receivers,
                 onChanged: (next) => setState(() => _receivers = next),
               ),
+              if (_willResetReceiptStatus) ...[
+                const SizedBox(height: 12),
+                Container(
+                  key: const Key('goods-receiver-reset-banner'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.secondaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.primaryStrong.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: AppColors.primaryStrong,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '수령자를 변경하면 수령 상태가 "수령 대기"로 초기화됩니다.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),

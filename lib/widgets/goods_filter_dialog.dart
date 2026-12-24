@@ -65,13 +65,23 @@ class _GoodsFilterDialogState extends State<GoodsFilterDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isCompact = screenWidth < 600;
+    final dialogWidth = isCompact
+        ? (screenWidth - 64).clamp(240.0, 500.0)
+        : (screenWidth - 80).clamp(320.0, 500.0);
+
     return AlertDialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 40,
+        vertical: 24,
+      ),
       title: const Text(
         '굿즈 필터',
         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
-        width: (MediaQuery.sizeOf(context).width - 120).clamp(240.0, 440.0),
+        width: dialogWidth,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -14,10 +14,14 @@ import 'package:newchisan_frontend/widgets/image_lightbox.dart';
 import 'package:newchisan_frontend/widgets/reservation_detail_panel.dart';
 
 class _FakeReservationRepository extends ReservationRepository {
-  _FakeReservationRepository({this.detailToReturn, this.shouldThrow = false})
-      : super(ApiClient());
+  _FakeReservationRepository({
+    this.detailToReturn,
+    this.inviteToReturn,
+    this.shouldThrow = false,
+  }) : super(ApiClient());
 
   final Reservation? detailToReturn;
+  final InviteDetails? inviteToReturn;
   final bool shouldThrow;
   int fetchDetailCalls = 0;
 
@@ -28,6 +32,11 @@ class _FakeReservationRepository extends ReservationRepository {
       throw const ApiException(message: '네트워크 오류', statusCode: 500);
     }
     return detailToReturn;
+  }
+
+  @override
+  Future<InviteDetails?> fetchInviteByToken(String token) async {
+    return inviteToReturn;
   }
 }
 
@@ -372,5 +381,121 @@ void main() {
     await tester.tap(panelImage.first);
     await tester.pumpAndSettle();
     expect(find.byType(ImageLightbox), findsOneWidget);
+  });
+
+  testWidgets(
+      'Schedule calendar header opens picker, date click filters list with separate create CTA',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('캘린더'));
+    await tester.pumpAndSettle();
+
+    // Clicking empty day 15 filters list instead of navigating to /reservations/new
+    await tester.tap(find.text('15').first);
+    await tester.pumpAndSettle();
+    expect(find.text('선택한 날짜에 등록된 일정이 없습니다.'), findsOneWidget);
+    expect(find.text('이 날짜로 새 예약'), findsOneWidget);
+
+    // Header picker button opens ThemedDateField dialog
+    await tester.tap(find.byKey(const Key('calendar-header-picker-button')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, '완료'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('ScheduleFilterDialog keeps chips on 1 line on desktop',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('일정 필터'));
+    await tester.pumpAndSettle();
+
+    final allY = tester.getTopLeft(find.widgetWithText(ChoiceChip, '전체').first).dy;
+    final openY = tester.getTopLeft(find.widgetWithText(ChoiceChip, '모집 중')).dy;
+    final closedY = tester.getTopLeft(find.widgetWithText(ChoiceChip, '마감')).dy;
+    expect(allY, openY);
+    expect(openY, closedY);
+  });
+
+  testWidgets(
+      'Expired invite before event shows participants and keeps cancel enabled',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final fakeRepo = _FakeReservationRepository(
+      inviteToReturn: InviteDetails(
+        token: 'expired-before-event',
+        inviterName: '최하늘',
+        isExpired: true,
+        canRegister: false,
+        expiresAt: DateTime(2026, 11, 13, 12, 0),
+        reservation: Reservation(
+          id: 'res-1',
+          dateLabel: '11월 14일 (토)',
+          fullDateTimeLabel: '2026년 11월 14일 (토)',
+          startDate: DateTime(2026, 11, 14, 14, 0),
+          endDate: DateTime(2026, 11, 14, 16, 0),
+          title: '가을 독서 모임',
+          description: '모임',
+          notice: '공지',
+          hostName: '김서윤',
+          imageAsset: 'assets/images/event_book.png',
+          inviteToken: 'expired-before-event',
+          participants: const [],
+        ),
+        participants: const [
+          Participant(id: 'p-1', name: '김서윤', isHost: true),
+          Participant(
+            id: 'p-2',
+            name: '달콩',
+            role: ParticipantRole.guest,
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          reservationRepositoryProvider.overrideWithValue(fakeRepo),
+        ],
+        child: const MaterialApp(
+          home: GuestInviteScreen(token: 'expired-before-event'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('invite-expired-banner')), findsOneWidget);
+    expect(find.text('가을 독서 모임'), findsOneWidget);
+    expect(find.text('달콩 · 게스트'), findsOneWidget);
+
+    final submitBtn = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '신규 등록 마감'),
+    );
+    expect(submitBtn.onPressed, isNull);
+
+    final cancelBtn = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, '등록 취소'),
+    );
+    expect(cancelBtn.onPressed, isNotNull);
   });
 }

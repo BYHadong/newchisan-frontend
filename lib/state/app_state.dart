@@ -1082,15 +1082,31 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
         rethrow;
       }
     } catch (_) {}
+    final newIds = receivers.map((r) => r.id).toList()..sort();
     state = [
       for (final item in state)
         if (item.id == id)
-          item.copyWith(
-            name: name,
-            description: description,
-            receivers: receivers,
-            photoAssets: photoAssets,
-          )
+          () {
+            final oldIds = (item.receivers.isNotEmpty
+                    ? item.receivers.map((r) => r.id).toList()
+                    : [
+                        if ((item.receiverUserId ?? '').isNotEmpty)
+                          item.receiverUserId!,
+                      ])
+                ..sort();
+            final receiversChanged = oldIds.length != newIds.length ||
+                List.generate(oldIds.length, (i) => oldIds[i] != newIds[i])
+                    .any((changed) => changed);
+            return item.copyWith(
+              name: name,
+              description: description,
+              receivers: receivers,
+              photoAssets: photoAssets,
+              isReceived: receiversChanged ? false : null,
+              receivedDate: receiversChanged ? '미수령' : null,
+              clearVerificationPhoto: receiversChanged,
+            );
+          }()
         else
           item,
     ];
@@ -1294,6 +1310,76 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
       startTime: startTime,
       endTime: endTime,
     );
+  }
+
+  Future<void> updateTempUseAsync({
+    required String id,
+    required DateTime date,
+    required String detailPurpose,
+    required String startTime,
+    required String endTime,
+  }) async {
+    try {
+      if (ApiConfig.enableRemoteApi) {
+        final updated = await ref.read(tempUseRepositoryProvider).update(
+              id: id,
+              date: date,
+              detailPurpose: detailPurpose,
+              startTime: startTime,
+              endTime: endTime,
+            );
+        state = _sortTempUses([
+          for (final item in state)
+            if (item.id == id) updated else item,
+        ]);
+        return;
+      }
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+
+    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+    final wd = weekdays[date.weekday - 1];
+    final shortPurpose = detailPurpose.length > 22
+        ? '${detailPurpose.substring(0, 22)}...'
+        : detailPurpose;
+    state = _sortTempUses([
+      for (final item in state)
+        if (item.id == id)
+          item.copyWith(
+            date: date,
+            dateLabel: '${date.month}월 ${date.day}일 ($wd) · $startTime–$endTime',
+            fullDateLabel: '${date.year}년 ${date.month}월 ${date.day}일 ($wd)',
+            purpose: shortPurpose,
+            detailPurpose: detailPurpose,
+            startTime: startTime,
+            endTime: endTime,
+          )
+        else
+          item,
+    ]);
+  }
+
+  Future<void> deleteTempUseAsync(String id) async {
+    try {
+      await ref.read(tempUseRepositoryProvider).delete(id);
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+    state = _sortTempUses([
+      for (final item in state)
+        if (item.id != id) item,
+    ]);
   }
 }
 

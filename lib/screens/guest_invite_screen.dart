@@ -92,7 +92,7 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
           _fetchedReservation = details.reservation;
           _participants = details.participants;
           _expiresAt = details.expiresAt;
-          _expired = details.isExpired;
+          _expired = details.isExpired || !details.canRegister;
         });
         _startTicker();
       }
@@ -272,35 +272,40 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     }
   }
 
-  Widget _participantList(List<Participant> participants) {
+  Widget _participantList(List<Participant> participants, {bool isCompact = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           '참가자 ${participants.length}명',
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            fontSize: isCompact ? 13 : 14,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             for (final p in participants)
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isCompact ? 10 : 12,
+                  vertical: isCompact ? 5 : 6,
+                ),
                 decoration: BoxDecoration(
                   color: p.isGuest
                       ? AppColors.tertiaryContainer
                       : AppColors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   p.isGuest
                       ? '${p.name} · 게스트'
                       : (p.isHost ? '${p.name} · 주최자' : p.name),
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: isCompact ? 12.5 : 14,
                     fontWeight: FontWeight.w700,
                     color: p.isGuest
                         ? AppColors.onTertiaryContainer
@@ -314,23 +319,64 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     );
   }
 
-  Widget _expiryBanner() {
+  Widget _expiryBanner({required bool isCompact}) {
     final expiresAt = _expiresAt;
     if (_expired) {
       return Container(
         key: const Key('invite-expired-banner'),
         width: double.infinity,
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 16 : 22,
+          vertical: isCompact ? 14 : 18,
+        ),
         decoration: BoxDecoration(
           color: Colors.red.shade50,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.red.shade200),
         ),
-        child: Text(
-          '만료된 초대 링크입니다.',
-          style: TextStyle(
-            color: Colors.red.shade800,
-            fontWeight: FontWeight.w700,
-          ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: isCompact ? 44 : 52,
+              height: isCompact ? 44 : 52,
+              decoration: BoxDecoration(
+                color: Colors.red.shade100,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.timer_off_outlined,
+                size: isCompact ? 24 : 28,
+                color: Colors.red.shade800,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '신규 등록 마감',
+                    style: TextStyle(
+                      fontSize: isCompact ? 12 : 13,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.red.shade800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '링크 유효 기간이 만료되어 신규 참가 등록이 마감되었어요. 모임 종료 전까지 참가자 명단 확인 및 기존 등록 취소는 가능합니다.',
+                    style: TextStyle(
+                      fontSize: isCompact ? 13 : 14,
+                      color: Colors.red.shade800,
+                      fontWeight: FontWeight.w600,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -338,20 +384,63 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     return Container(
       key: const Key('invite-expiry-banner'),
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 22,
+        vertical: isCompact ? 14 : 18,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surfaceLowest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.outlineVariant),
       ),
       child: Row(
         children: [
-          const Icon(Icons.timer_outlined, size: 16),
-          const SizedBox(width: 6),
+          Container(
+            width: isCompact ? 44 : 52,
+            height: isCompact ? 44 : 52,
+            decoration: const BoxDecoration(
+              color: AppColors.secondaryContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.timer_outlined,
+              size: isCompact ? 24 : 28,
+              color: AppColors.primaryStrong,
+            ),
+          ),
+          const SizedBox(width: 14),
           Expanded(
-            child: Text(
-              '${formatInviteRemaining(expiresAt, _now)} · ${formatInviteExpiry(expiresAt)}',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '초대 링크 유효 시간',
+                  style: TextStyle(
+                    fontSize: isCompact ? 12 : 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  formatInviteRemaining(expiresAt, _now),
+                  style: TextStyle(
+                    fontSize: isCompact ? 20 : 26,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryStrong,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  formatInviteExpiry(expiresAt),
+                  style: TextStyle(
+                    fontSize: isCompact ? 13 : 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -370,7 +459,9 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                 ? reservations.first
                 : null));
     final participants = _participants ?? reservation?.participants ?? const [];
-    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 920;
+    final isCompact = width < 600;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -437,12 +528,12 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                 padding: const EdgeInsets.all(24),
                 child: _invalid
                     ? ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 460),
+                        constraints: const BoxConstraints(maxWidth: 480),
                         child: const Card(
                           child: Padding(
                             padding: EdgeInsets.all(28),
                             child: Text(
-                              '유효하지 않은 초대 링크입니다.',
+                              '종료된 모임이거나 유효하지 않은 초대 링크입니다.',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
@@ -452,8 +543,13 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                         ),
                       )
                     : _submitted
-                        ? _buildDone(reservation, participants)
-                        : _buildLanding(reservation, participants, isWide),
+                        ? _buildDone(reservation, participants, isCompact)
+                        : _buildLanding(
+                            reservation,
+                            participants,
+                            isWide,
+                            isCompact,
+                          ),
               ),
             ),
           ),
@@ -462,20 +558,24 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     );
   }
 
-  Widget _buildDone(Reservation? reservation, List<Participant> participants) {
+  Widget _buildDone(
+    Reservation? reservation,
+    List<Participant> participants,
+    bool isCompact,
+  ) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 460),
+      constraints: const BoxConstraints(maxWidth: 500),
       child: Card(
         child: Padding(
-          padding: const EdgeInsets.all(28),
+          padding: EdgeInsets.all(isCompact ? 20 : 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
                 child: Container(
-                  width: 48,
-                  height: 48,
+                  width: 52,
+                  height: 52,
                   decoration: const BoxDecoration(
                     color: AppColors.tertiaryContainer,
                     shape: BoxShape.circle,
@@ -483,7 +583,7 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                   child: const Icon(
                     Icons.check_rounded,
                     color: AppColors.onTertiaryContainer,
-                    size: 26,
+                    size: 28,
                   ),
                 ),
               ),
@@ -497,15 +597,19 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
               Text(
                 '$_submittedName 님, 모임에서 만나요.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.onSurfaceVariant),
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 18),
-              if (reservation != null) _reservationSummary(reservation),
+              if (reservation != null)
+                _reservationSummary(reservation, isCompact),
               const SizedBox(height: 14),
-              _participantList(participants),
+              _participantList(participants, isCompact: isCompact),
               const SizedBox(height: 18),
               OutlinedButton.icon(
-                onPressed: _expired ? null : _showCancelDialog,
+                onPressed: _showCancelDialog,
                 icon: const Icon(Icons.cancel_outlined, size: 16),
                 label: const Text('등록 취소'),
               ),
@@ -522,7 +626,8 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     );
   }
 
-  Widget _reservationSummary(Reservation reservation) {
+  Widget _reservationSummary(Reservation reservation, bool isCompact) {
+    final thumb = isCompact ? 76.0 : 88.0;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -540,8 +645,8 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
               borderRadius: BorderRadius.circular(12),
               child: AppImage(
                 source: reservation.imageAsset,
-                width: 68,
-                height: 68,
+                width: thumb,
+                height: thumb,
                 fit: BoxFit.cover,
               ),
             ),
@@ -553,16 +658,16 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
               children: [
                 Text(
                   reservation.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 15,
+                    fontSize: isCompact ? 16 : 18,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
-                  reservation.fullDateTimeLabel,
-                  style: const TextStyle(
-                    fontSize: 11,
+                  reservation.fullScheduleDateTimeLabel,
+                  style: TextStyle(
+                    fontSize: isCompact ? 12.5 : 14,
                     color: AppColors.onSurfaceVariant,
                   ),
                 ),
@@ -578,9 +683,11 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     Reservation? reservation,
     List<Participant> participants,
     bool isWide,
+    bool isCompact,
   ) {
+    final thumb = isCompact ? 82.0 : 104.0;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 940),
+      constraints: const BoxConstraints(maxWidth: 1080),
       child: Flex(
         direction: isWide ? Axis.horizontal : Axis.vertical,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -590,7 +697,7 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
             flex: isWide ? 6 : 0,
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(28),
+              padding: EdgeInsets.all(isCompact ? 20 : 30),
               decoration: BoxDecoration(
                 color: AppColors.guestHeroTint,
                 borderRadius: BorderRadius.circular(24),
@@ -608,28 +715,34 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                     child: const Text(
                       'GUEST INVITATION',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: AppColors.onSecondaryContainer,
                       ),
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
+                  Text(
                     '모임에 초대받았어요',
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      fontSize: isCompact ? 26 : 34,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     '로그인 없이 닉네임과 PIN만으로 모임에 참가할 수 있어요.',
-                    style: TextStyle(color: AppColors.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: isCompact ? 14 : 16,
+                      color: AppColors.onSurfaceVariant,
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                  _expiryBanner(),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
+                  _expiryBanner(isCompact: isCompact),
+                  const SizedBox(height: 16),
                   if (reservation != null)
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(isCompact ? 14 : 18),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceLowest,
                         borderRadius: BorderRadius.circular(18),
@@ -649,8 +762,8 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                                   borderRadius: BorderRadius.circular(12),
                                   child: AppImage(
                                     source: reservation.imageAsset,
-                                    width: 78,
-                                    height: 78,
+                                    width: thumb,
+                                    height: thumb,
                                     fit: BoxFit.cover,
                                   ),
                                 ),
@@ -662,25 +775,25 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                                   children: [
                                     Text(
                                       reservation.title,
-                                      style: const TextStyle(
-                                        fontSize: 17,
+                                      style: TextStyle(
+                                        fontSize: isCompact ? 18 : 22,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 5),
                                     Text(
-                                      reservation.dateLabel,
-                                      style: const TextStyle(
-                                        fontSize: 12,
+                                      reservation.scheduleDateLabel,
+                                      style: TextStyle(
+                                        fontSize: isCompact ? 13.5 : 15.5,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.primaryStrong,
                                       ),
                                     ),
-                                    const SizedBox(height: 2),
+                                    const SizedBox(height: 3),
                                     Text(
                                       '주최자 ${reservation.hostName} · 참가인원 ${participants.length}명',
-                                      style: const TextStyle(
-                                        fontSize: 12,
+                                      style: TextStyle(
+                                        fontSize: isCompact ? 12.5 : 14,
                                         color: AppColors.onSurfaceVariant,
                                       ),
                                     ),
@@ -689,8 +802,8 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 14),
-                          _participantList(participants),
+                          const SizedBox(height: 16),
+                          _participantList(participants, isCompact: isCompact),
                         ],
                       ),
                     ),
@@ -706,28 +819,30 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
             flex: isWide ? 4 : 0,
             child: Card(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.all(isCompact ? 20 : 26),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
+                    Text(
                       '게스트로 참가하기',
-                      style:
-                          TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: isCompact ? 20 : 24,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       '참가자 목록에 표시될 닉네임과, 등록 취소에 사용할 PIN을 입력해 주세요.',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: isCompact ? 13 : 14,
                         color: AppColors.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     const Text(
                       '닉네임',
                       style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
                     TextField(
@@ -739,11 +854,11 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                         helperText: '다른 참가자에게도 닉네임이 보여요.',
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     const Text(
                       'PIN (숫자 4자리)',
                       style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
                     TextField(
@@ -765,19 +880,22 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                       Text(
                         _formError!,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: Colors.red.shade700,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
                     FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                      ),
                       onPressed: (_expired || _submitting) ? null : _submit,
-                      child: Text(_expired ? '만료된 링크' : '게스트로 참가하기'),
+                      child: Text(_expired ? '신규 등록 마감' : '게스트로 참가하기'),
                     ),
                     const SizedBox(height: 8),
                     TextButton(
-                      onPressed: _expired ? null : _showCancelDialog,
+                      onPressed: _showCancelDialog,
                       child: const Text('등록 취소'),
                     ),
                   ],

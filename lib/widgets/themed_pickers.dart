@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:table_calendar/table_calendar.dart';
+import '../theme/app_theme.dart';
 
 /// Shared Korean numeric calendar configuration for `table_calendar` and
 /// themed date pickers.
@@ -7,6 +9,8 @@ class AppCalendarConfig {
 
   static const String locale = 'ko_KR';
   static const List<String> weekdayLetters = ['일', '월', '화', '수', '목', '금', '토'];
+  static const double rowHeight = 58.0;
+  static const double daysOfWeekHeight = 34.0;
 
   /// Formats [date] as `yyyy.MM` (e.g. `2026.12`).
   static String formatYearMonth(DateTime date, [dynamic _]) {
@@ -21,6 +25,177 @@ class AppCalendarConfig {
   /// Returns the single-character Korean weekday label (`일`..`토`).
   static String weekdayText(DateTime date, [dynamic _]) {
     return weekdayLetters[date.weekday % 7];
+  }
+
+  static CalendarStyle buildCalendarStyle() {
+    return const CalendarStyle(
+      cellMargin: EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+      markerSize: 5.5,
+      markerMargin: EdgeInsets.symmetric(horizontal: 1.5),
+      markersOffset: PositionedOffset(bottom: 2),
+      selectedDecoration: BoxDecoration(
+        color: AppColors.primaryStrong,
+        shape: BoxShape.circle,
+      ),
+      todayDecoration: BoxDecoration(
+        color: AppColors.secondaryContainer,
+        shape: BoxShape.circle,
+      ),
+      todayTextStyle: TextStyle(
+        color: AppColors.primaryStrong,
+        fontWeight: FontWeight.w700,
+      ),
+      markerDecoration: BoxDecoration(
+        color: AppColors.primaryStrong,
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+
+  static Widget buildClickableHeaderTitle(
+    BuildContext context,
+    DateTime focusedDay, {
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      key: const Key('calendar-header-picker-button'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.outlineVariant),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.calendar_month_outlined,
+              size: 15,
+              color: AppColors.primaryStrong,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              formatYearMonth(focusedDay),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.onSurface,
+              ),
+            ),
+            const SizedBox(width: 2),
+            const Icon(
+              Icons.arrow_drop_down,
+              size: 18,
+              color: AppColors.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Custom pill toggle replacing Material `SegmentedButton` so labels never wrap
+/// or clip on narrow widths.
+class ViewModeToggle extends StatelessWidget {
+  const ViewModeToggle({
+    super.key,
+    required this.isCalendar,
+    required this.onChanged,
+    this.listLabel = '일정순',
+    this.calendarLabel = '캘린더',
+  });
+
+  final bool isCalendar;
+  final ValueChanged<bool> onChanged;
+  final String listLabel;
+  final String calendarLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _SegmentButton(
+            icon: Icons.list_rounded,
+            label: listLabel,
+            selected: !isCalendar,
+            onTap: () => onChanged(false),
+          ),
+          _SegmentButton(
+            icon: Icons.calendar_month_outlined,
+            label: calendarLabel,
+            selected: isCalendar,
+            onTap: () => onChanged(true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SegmentButton extends StatelessWidget {
+  const _SegmentButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.secondaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected
+                  ? AppColors.primaryStrong
+                  : AppColors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected
+                    ? AppColors.primaryStrong
+                    : AppColors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -43,6 +218,27 @@ class ThemedDateField extends StatefulWidget {
   final DateTime? firstDate;
   final DateTime? lastDate;
 
+  static Future<DateTime?> showPickerDialog(
+    BuildContext context, {
+    required DateTime initialDate,
+    DateTime? firstDate,
+    DateTime? lastDate,
+  }) async {
+    final first = firstDate ?? DateTime(2026, 1, 1);
+    final last = lastDate ?? DateTime(2027, 12, 31);
+    final picked = await showDialog<DateTime>(
+      context: context,
+      barrierColor: Colors.black26,
+      builder: (ctx) => _ThemedCalendarDialog(
+        initialDate: initialDate,
+        firstDate: first,
+        lastDate: last,
+      ),
+    );
+    if (picked == null) return null;
+    return DateTime(picked.year, picked.month, picked.day);
+  }
+
   @override
   State<ThemedDateField> createState() => _ThemedDateFieldState();
 }
@@ -52,16 +248,11 @@ class _ThemedDateFieldState extends State<ThemedDateField> {
 
   Future<void> _openPicker() async {
     setState(() => _isOpen = true);
-    final first = widget.firstDate ?? DateTime(2026, 1, 1);
-    final last = widget.lastDate ?? DateTime(2027, 12, 31);
-    final picked = await showDialog<DateTime>(
-      context: context,
-      barrierColor: Colors.black26,
-      builder: (ctx) => _ThemedCalendarDialog(
-        initialDate: widget.value,
-        firstDate: first,
-        lastDate: last,
-      ),
+    final picked = await ThemedDateField.showPickerDialog(
+      context,
+      initialDate: widget.value,
+      firstDate: widget.firstDate,
+      lastDate: widget.lastDate,
     );
     if (mounted) {
       setState(() => _isOpen = false);

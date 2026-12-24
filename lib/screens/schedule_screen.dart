@@ -68,11 +68,15 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final isSplit = width >= 1024;
     final isCompact = width < 768;
 
-    final selected = reservations.isEmpty
-        ? null
-        : reservations.firstWhere(
+    final visibleReservations = _showCalendar
+        ? reservations.where((r) => r.occursOnDay(_selectedDay)).toList()
+        : reservations;
+
+    final selected = visibleReservations.isEmpty
+        ? (reservations.isEmpty ? null : reservations.first)
+        : visibleReservations.firstWhere(
             (r) => r.id == selectedId,
-            orElse: () => reservations.first,
+            orElse: () => visibleReservations.first,
           );
 
     return Padding(
@@ -168,45 +172,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                 ),
                               ),
                               const Spacer(),
-                              Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: SegmentedButton<bool>(
-                                    showSelectedIcon: false,
-                                    style: ButtonStyle(
-                                      visualDensity: VisualDensity.compact,
-                                      textStyle: WidgetStateProperty.all(
-                                        const TextStyle(fontSize: 12),
-                                      ),
-                                    ),
-                                    segments: const [
-                                      ButtonSegment(
-                                        value: false,
-                                        icon: Icon(Icons.list, size: 16),
-                                        label: Text(
-                                          '일정순',
-                                          maxLines: 1,
-                                          softWrap: false,
-                                        ),
-                                      ),
-                                      ButtonSegment(
-                                        value: true,
-                                        icon: Icon(
-                                          Icons.calendar_month,
-                                          size: 16,
-                                        ),
-                                        label: Text(
-                                          '캘린더',
-                                          maxLines: 1,
-                                          softWrap: false,
-                                        ),
-                                      ),
-                                    ],
-                                    selected: {_showCalendar},
-                                    onSelectionChanged: (s) => setState(
-                                        () => _showCalendar = s.first),
-                                  ),
-                                ),
+                              ViewModeToggle(
+                                isCalendar: _showCalendar,
+                                listLabel: '일정순',
+                                calendarLabel: '캘린더',
+                                onChanged: (v) =>
+                                    setState(() => _showCalendar = v),
                               ),
                             ],
                           ),
@@ -218,11 +189,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                             firstDay: DateTime(2026, 1, 1),
                             lastDay: DateTime(2027, 12, 31),
                             focusedDay: _focusedDay,
+                            rowHeight: AppCalendarConfig.rowHeight,
+                            daysOfWeekHeight:
+                                AppCalendarConfig.daysOfWeekHeight,
                             selectedDayPredicate: (d) =>
                                 isSameDay(d, _selectedDay),
                             eventLoader: (day) {
                               final resEvents = reservations.where(
-                                (r) => isSameDay(r.startDate, day),
+                                (r) => r.occursOnDay(day),
                               );
                               final tempEvents = tempUses.where(
                                 (t) => isSameDay(t.date, day),
@@ -235,33 +209,32 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                 _focusedDay = foc;
                               });
                               final dayRes = reservations.where(
-                                (r) => isSameDay(r.startDate, sel),
+                                (r) => r.occursOnDay(sel),
                               );
                               if (dayRes.isNotEmpty) {
                                 ref
                                     .read(
                                         selectedReservationIdProvider.notifier)
                                     .select(dayRes.first.id);
-                              } else if (role != UserRole.general) {
-                                final iso =
-                                    '${sel.year}-${sel.month.toString().padLeft(2, '0')}-${sel.day.toString().padLeft(2, '0')}';
-                                context.go('/reservations/new?date=$iso');
                               }
                             },
-                            calendarStyle: const CalendarStyle(
-                              selectedDecoration: BoxDecoration(
-                                color: AppColors.primaryStrong,
-                                shape: BoxShape.circle,
-                              ),
-                              todayDecoration: BoxDecoration(
-                                color: AppColors.secondaryContainer,
-                                shape: BoxShape.circle,
-                              ),
-                              markerDecoration: BoxDecoration(
-                                color: AppColors.primaryStrong,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
+                            onHeaderTapped: (day) async {
+                              final picked =
+                                  await ThemedDateField.showPickerDialog(
+                                context,
+                                initialDate: _selectedDay,
+                                firstDate: DateTime(2026, 1, 1),
+                                lastDate: DateTime(2027, 12, 31),
+                              );
+                              if (picked != null && mounted) {
+                                setState(() {
+                                  _selectedDay = picked;
+                                  _focusedDay = picked;
+                                });
+                              }
+                            },
+                            calendarStyle:
+                                AppCalendarConfig.buildCalendarStyle(),
                             headerStyle: const HeaderStyle(
                               formatButtonVisible: false,
                               titleCentered: true,
@@ -271,13 +244,67 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                             daysOfWeekStyle: const DaysOfWeekStyle(
                               dowTextFormatter: AppCalendarConfig.weekdayText,
                             ),
+                            calendarBuilders: CalendarBuilders(
+                              headerTitleBuilder: (ctx, day) =>
+                                  AppCalendarConfig.buildClickableHeaderTitle(
+                                ctx,
+                                day,
+                                onTap: () async {
+                                  final picked =
+                                      await ThemedDateField.showPickerDialog(
+                                    context,
+                                    initialDate: _selectedDay,
+                                    firstDate: DateTime(2026, 1, 1),
+                                    lastDate: DateTime(2027, 12, 31),
+                                  );
+                                  if (picked != null && mounted) {
+                                    setState(() {
+                                      _selectedDay = picked;
+                                      _focusedDay = picked;
+                                    });
+                                  }
+                                },
+                              ),
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${_selectedDay.month}월 ${_selectedDay.day}일 (${AppCalendarConfig.weekdayText(_selectedDay, AppCalendarConfig.locale)}) 일정 ${visibleReservations.length}개',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                if (role != UserRole.general)
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      final iso =
+                                          '${_selectedDay.year}-${_selectedDay.month.toString().padLeft(2, '0')}-${_selectedDay.day.toString().padLeft(2, '0')}';
+                                      context.go('/reservations/new?date=$iso');
+                                    },
+                                    icon: const Icon(Icons.add, size: 16),
+                                    label: const Text('이 날짜로 새 예약'),
+                                  ),
+                              ],
+                            ),
                           ),
                           const Divider(height: 1),
                         ],
                         Expanded(
-                          child: reservations.isEmpty
+                          child: visibleReservations.isEmpty
                               ? Center(
-                                  child: _loadError != null
+                                  child: _loadError != null &&
+                                          reservations.isEmpty
                                       ? Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
@@ -300,20 +327,46 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                             ),
                                           ],
                                         )
-                                      : const Text(
-                                          '등록된 일정이 없습니다.',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: AppColors.onSurfaceVariant,
-                                          ),
+                                      : Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              _showCalendar
+                                                  ? '선택한 날짜에 등록된 일정이 없습니다.'
+                                                  : '등록된 일정이 없습니다.',
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                color:
+                                                    AppColors.onSurfaceVariant,
+                                              ),
+                                            ),
+                                            if (_showCalendar &&
+                                                role != UserRole.general) ...[
+                                              const SizedBox(height: 10),
+                                              OutlinedButton.icon(
+                                                onPressed: () {
+                                                  final iso =
+                                                      '${_selectedDay.year}-${_selectedDay.month.toString().padLeft(2, '0')}-${_selectedDay.day.toString().padLeft(2, '0')}';
+                                                  context.go(
+                                                      '/reservations/new?date=$iso');
+                                                },
+                                                icon: const Icon(
+                                                  Icons.add,
+                                                  size: 16,
+                                                ),
+                                                label: const Text(
+                                                    '이 날짜로 새 예약 만들기'),
+                                              ),
+                                            ],
+                                          ],
                                         ),
                                 )
                               : ListView.separated(
-                                  itemCount: reservations.length,
+                                  itemCount: visibleReservations.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1),
                             itemBuilder: (context, index) {
-                              final item = reservations[index];
+                              final item = visibleReservations[index];
                               final isSelected =
                                   isSplit && selected?.id == item.id;
                               return InkWell(
@@ -346,7 +399,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              item.dateLabel,
+                                              item.scheduleDateLabel,
                                               style: TextStyle(
                                                 fontSize: isCompact ? 11 : 12,
                                                 fontWeight: FontWeight.w700,

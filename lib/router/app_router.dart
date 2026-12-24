@@ -74,7 +74,10 @@ final appRouter = GoRouter(
         ),
         GoRoute(
           path: '/temp-use/new',
-          builder: (context, state) => const TempUseCreateScreen(),
+          builder: (context, state) => TempUseCreateScreen(
+            editId: state.uri.queryParameters['edit'],
+            initialDate: state.uri.queryParameters['date'],
+          ),
         ),
         GoRoute(
           path: '/temp-use/:id/complete',

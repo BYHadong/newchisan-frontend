@@ -91,34 +91,44 @@ class ReservationDetailPanel extends ConsumerWidget {
 
     Future<void> copyInvite() async {
       var selected = '7d';
+      final screenWidth = MediaQuery.sizeOf(context).width;
+      final isCompact = screenWidth < 600;
+      final dialogMaxWidth = (screenWidth - 80).clamp(280.0, 500.0);
       final expiresIn = await showDialog<String>(
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setDialogState) => AlertDialog(
+            insetPadding: EdgeInsets.symmetric(
+              horizontal: isCompact ? 16 : 40,
+              vertical: 24,
+            ),
             title: const Text('게스트 초대 링크'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '링크 유효 기간',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final opt in inviteExpiryOptions)
-                      ChoiceChip(
-                        label: Text(opt.$2),
-                        selected: selected == opt.$1,
-                        onSelected: (_) =>
-                            setDialogState(() => selected = opt.$1),
-                      ),
-                  ],
-                ),
-              ],
+            content: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: dialogMaxWidth),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '링크 유효 기간',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final opt in inviteExpiryOptions)
+                        ChoiceChip(
+                          label: Text(opt.$2),
+                          selected: selected == opt.$1,
+                          onSelected: (_) =>
+                              setDialogState(() => selected = opt.$1),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             actions: [
               TextButton(
@@ -273,7 +283,7 @@ class ReservationDetailPanel extends ConsumerWidget {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    reservation.fullDateTimeLabel,
+                    reservation.fullScheduleDateTimeLabel,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
