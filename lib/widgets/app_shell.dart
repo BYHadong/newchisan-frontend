@@ -15,17 +15,14 @@ class AppShell extends ConsumerWidget {
   final String location;
   final Widget child;
 
-  int _selectedIndex(UserRole role) {
+  int _selectedIndex() {
     if (location.startsWith('/goods')) return 1;
     if (location.startsWith('/temp-use')) return 2;
     if (location.startsWith('/me')) return 3;
-    if (location.startsWith('/reservations/new') && role != UserRole.general) {
-      return 4;
-    }
     return 0;
   }
 
-  void _onNavigate(BuildContext context, int index, UserRole role) {
+  void _onNavigate(BuildContext context, int index) {
     switch (index) {
       case 0:
         context.go('/');
@@ -35,10 +32,6 @@ class AppShell extends ConsumerWidget {
         context.go('/temp-use');
       case 3:
         context.go('/me');
-      case 4:
-        if (role != UserRole.general) {
-          context.go('/reservations/new');
-        }
     }
   }
 
@@ -47,7 +40,7 @@ class AppShell extends ConsumerWidget {
     final role = ref.watch(roleProvider);
     final width = MediaQuery.sizeOf(context).width;
     final isDesktopOrTablet = width >= 768;
-    final selectedIndex = _selectedIndex(role);
+    final selectedIndex = _selectedIndex();
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -63,7 +56,7 @@ class AppShell extends ConsumerWidget {
                       _LeftNavigationRail(
                         selectedIndex: selectedIndex,
                         role: role,
-                        onSelect: (i) => _onNavigate(context, i, role),
+                        onSelect: (i) => _onNavigate(context, i),
                       ),
                       Expanded(child: child),
                     ],
@@ -78,34 +71,28 @@ class AppShell extends ConsumerWidget {
               selectedIndex: selectedIndex,
               backgroundColor: AppColors.surfaceContainer,
               indicatorColor: AppColors.secondaryContainer,
-              onDestinationSelected: (i) => _onNavigate(context, i, role),
-              destinations: [
-                const NavigationDestination(
+              onDestinationSelected: (i) => _onNavigate(context, i),
+              destinations: const [
+                NavigationDestination(
                   icon: Icon(Icons.calendar_month_outlined),
                   selectedIcon: Icon(Icons.calendar_month),
                   label: '일정',
                 ),
-                const NavigationDestination(
+                NavigationDestination(
                   icon: Icon(Icons.assignment_outlined),
                   selectedIcon: Icon(Icons.assignment),
                   label: '굿즈대장',
                 ),
-                const NavigationDestination(
+                NavigationDestination(
                   icon: Icon(Icons.schedule_outlined),
                   selectedIcon: Icon(Icons.schedule),
                   label: '임시 사용',
                 ),
-                const NavigationDestination(
+                NavigationDestination(
                   icon: Icon(Icons.account_circle_outlined),
                   selectedIcon: Icon(Icons.account_circle),
                   label: '마이페이지',
                 ),
-                if (role != UserRole.general)
-                  const NavigationDestination(
-                    icon: Icon(Icons.add_circle_outline),
-                    selectedIcon: Icon(Icons.add_circle),
-                    label: '새 예약',
-                  ),
               ],
             ),
     );
@@ -246,15 +233,6 @@ class _LeftNavigationRail extends StatelessWidget {
             selected: selectedIndex == 3,
             onTap: () => onSelect(3),
           ),
-          if (role != UserRole.general) ...[
-            const SizedBox(height: 5),
-            _RailItem(
-              icon: Icons.add,
-              label: '새 예약',
-              selected: selectedIndex == 4,
-              onTap: () => onSelect(4),
-            ),
-          ],
           const Spacer(),
           if (role == UserRole.admin)
             _RailItem(

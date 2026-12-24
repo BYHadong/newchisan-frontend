@@ -542,15 +542,44 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
     state = state.where((r) => r.id != reservationId).toList();
   }
 
-  Future<void> refreshFromApi({int? year, int? month}) async {
+  Future<void> refreshFromApi({
+    int? year,
+    int? month,
+    bool rethrowError = false,
+  }) async {
     try {
       final items = await ref
           .read(reservationRepositoryProvider)
           .fetchReservations(year: year, month: month);
       if (items != null) {
         state = items;
+        if (items.isNotEmpty) {
+          final currentSelected = ref.read(selectedReservationIdProvider);
+          if (!items.any((r) => r.id == currentSelected)) {
+            ref
+                .read(selectedReservationIdProvider.notifier)
+                .select(items.first.id);
+          }
+        }
       }
-    } catch (_) {}
+    } catch (_) {
+      if (rethrowError) rethrow;
+    }
+  }
+
+  Future<Reservation?> fetchDetailAsync(String id) async {
+    final detail = await ref.read(reservationRepositoryProvider).fetchDetail(id);
+    if (detail != null) {
+      final exists = state.any((r) => r.id == detail.id);
+      state = exists
+          ? [
+              for (final r in state)
+                if (r.id == detail.id) detail else r,
+            ]
+          : [...state, detail];
+      ref.read(selectedReservationIdProvider.notifier).select(detail.id);
+    }
+    return detail;
   }
 
   Future<String> createReservationAsync({
@@ -783,6 +812,12 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
     final dateStr =
         '${now.year}.${now.month.toString().padLeft(2, '0')}.${now.day.toString().padLeft(2, '0')}';
     final cleanReceiver = receiver.trim().replaceFirst(RegExp(r'^@+'), '');
+    final cleanGiver = giver.trim().replaceFirst(RegExp(r'^@+'), '');
+    final currentUser = ref.read(currentUserProvider);
+    final resolvedCreatorId =
+        (currentUser.id.isNotEmpty && cleanGiver == currentUser.name)
+            ? currentUser.id
+            : null;
     final item = GoodsItem(
       id: 'g-${now.millisecondsSinceEpoch}',
       name: name,
@@ -791,6 +826,8 @@ class GoodsNotifier extends Notifier<List<GoodsItem>> {
       givenDate: dateStr,
       receiver: cleanReceiver,
       receiverUserId: receiverUserId,
+      createdById: resolvedCreatorId,
+      createdAt: now.toIso8601String(),
       receivedDate: '미수령',
       description: description.isEmpty ? '사진에서 굿즈 상태를 확인해 주세요.' : description,
       photoAssets: photoAssets ?? const [],
@@ -903,50 +940,81 @@ final goodsProvider = NotifierProvider<GoodsNotifier, List<GoodsItem>>(
 );
 
 class TempUsesNotifier extends Notifier<List<TempUseItem>> {
+  static List<TempUseItem> _sortTempUses(List<TempUseItem> items) {
+    final sorted = [...items];
+    sorted.sort((a, b) {
+      final aDate = DateTime(a.date.year, a.date.month, a.date.day);
+      final bDate = DateTime(b.date.year, b.date.month, b.date.day);
+      final dateCmp = aDate.compareTo(bDate);
+      if (dateCmp != 0) return dateCmp;
+
+      final aTime = a.startTime;
+      final bTime = b.startTime;
+      if (aTime == null && bTime != null) return 1;
+      if (aTime != null && bTime == null) return -1;
+      if (aTime != null && bTime != null) {
+        final timeCmp = aTime.compareTo(bTime);
+        if (timeCmp != 0) return timeCmp;
+      }
+
+      final aId = int.tryParse(a.id);
+      final bId = int.tryParse(b.id);
+      if (aId != null && bId != null) return aId.compareTo(bId);
+      return a.id.compareTo(b.id);
+    });
+    return sorted;
+  }
+
   @override
   List<TempUseItem> build() {
     if (ApiConfig.requireAuthOnStart) return const [];
-    return [
-        TempUseItem(
-          id: 't-1',
-          date: DateTime(2026, 11, 20),
-          dateLabel: '11월 20일 (금) · 하루',
-          fullDateLabel: '2026년 11월 20일 (금)',
-          purpose: '굿즈 정리와 포장',
-          detailPurpose: '굿즈 정리와 포장을 위해 잠시 사용해요.',
-          requester: '김서윤',
-          createdAt: '2026.11.14',
-          isCompleted: false,
-        ),
-        TempUseItem(
-          id: 't-2',
-          date: DateTime(2026, 11, 22),
-          dateLabel: '11월 22일 (일) · 하루',
-          fullDateLabel: '2026년 11월 22일 (일)',
-          purpose: '소모임 회의 자료 준비',
-          detailPurpose: '소모임 회의 자료 준비를 위해 잠시 사용해요.',
-          requester: '박지호',
-          createdAt: '2026.11.15',
-          isCompleted: false,
-        ),
-        TempUseItem(
-          id: 't-3',
-          date: DateTime(2026, 11, 12),
-          dateLabel: '11월 12일 (목) · 하루',
-          fullDateLabel: '2026년 11월 12일 (목)',
-          purpose: '대관 전 공간 점검',
-          detailPurpose: '대관 전 공간 점검을 진행했어요.',
-          requester: '이은별',
-          createdAt: '2026.11.10',
-          isCompleted: true,
-        ),
-      ];
+    return _sortTempUses([
+      TempUseItem(
+        id: 't-1',
+        date: DateTime(2026, 11, 20),
+        dateLabel: '11월 20일 (금) · 14:00–16:00',
+        fullDateLabel: '2026년 11월 20일 (금)',
+        purpose: '굿즈 정리와 포장',
+        detailPurpose: '굿즈 정리와 포장을 위해 잠시 사용해요.',
+        requester: '김서윤',
+        createdAt: '2026.11.14',
+        startTime: '14:00',
+        endTime: '16:00',
+        isCompleted: false,
+      ),
+      TempUseItem(
+        id: 't-2',
+        date: DateTime(2026, 11, 22),
+        dateLabel: '11월 22일 (일) · 하루',
+        fullDateLabel: '2026년 11월 22일 (일)',
+        purpose: '소모임 회의 자료 준비',
+        detailPurpose: '소모임 회의 자료 준비를 위해 잠시 사용해요.',
+        requester: '박지호',
+        createdAt: '2026.11.15',
+        isCompleted: false,
+      ),
+      TempUseItem(
+        id: 't-3',
+        date: DateTime(2026, 11, 12),
+        dateLabel: '11월 12일 (목) · 10:00–12:00',
+        fullDateLabel: '2026년 11월 12일 (목)',
+        purpose: '대관 전 공간 점검',
+        detailPurpose: '대관 전 공간 점검을 진행했어요.',
+        requester: '이은별',
+        createdAt: '2026.11.10',
+        startTime: '10:00',
+        endTime: '12:00',
+        isCompleted: true,
+      ),
+    ]);
   }
 
   String addTempUse({
     required DateTime date,
     required String detailPurpose,
     required String requester,
+    String? startTime,
+    String? endTime,
   }) {
     const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
     final wd = weekdays[date.weekday - 1];
@@ -955,20 +1023,25 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
     final shortPurpose = detailPurpose.length > 22
         ? '${detailPurpose.substring(0, 22)}...'
         : detailPurpose;
+    final timeSuffix = (startTime != null && endTime != null)
+        ? '$startTime–$endTime'
+        : '하루';
 
     final item = TempUseItem(
       id: id,
       date: date,
-      dateLabel: '${date.month}월 ${date.day}일 ($wd) · 하루',
+      dateLabel: '${date.month}월 ${date.day}일 ($wd) · $timeSuffix',
       fullDateLabel: '${date.year}년 ${date.month}월 ${date.day}일 ($wd)',
       purpose: shortPurpose,
       detailPurpose: detailPurpose,
       requester: requester,
       createdAt:
           '${now.year}.${now.month.toString().padLeft(2, '0')}.${now.day.toString().padLeft(2, '0')}',
+      startTime: startTime,
+      endTime: endTime,
       isCompleted: false,
     );
-    state = [item, ...state];
+    state = _sortTempUses([...state, item]);
     return id;
   }
 
@@ -976,7 +1049,7 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
     try {
       final items = await ref.read(tempUseRepositoryProvider).fetchAll();
       if (items != null) {
-        state = items;
+        state = _sortTempUses(items);
       }
     } catch (_) {}
   }
@@ -985,15 +1058,19 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
     required DateTime date,
     required String detailPurpose,
     required String requester,
+    String? startTime,
+    String? endTime,
   }) async {
     try {
       final created = await ref.read(tempUseRepositoryProvider).create(
             date: date,
             detailPurpose: detailPurpose,
             requester: requester,
+            startTime: startTime,
+            endTime: endTime,
           );
       if (created != null) {
-        state = [created, ...state];
+        state = _sortTempUses([...state, created]);
         return created.id;
       }
     } on ApiException catch (e) {
@@ -1008,6 +1085,8 @@ class TempUsesNotifier extends Notifier<List<TempUseItem>> {
       date: date,
       detailPurpose: detailPurpose,
       requester: requester,
+      startTime: startTime,
+      endTime: endTime,
     );
   }
 }

@@ -1,9 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
+
+enum _RegisteredGoodsSort {
+  latest('최신순'),
+  name('이름순'),
+  status('상태순');
+
+  const _RegisteredGoodsSort(this.label);
+  final String label;
+}
 
 class MyPageScreen extends ConsumerStatefulWidget {
   const MyPageScreen({super.key});
@@ -13,6 +23,41 @@ class MyPageScreen extends ConsumerStatefulWidget {
 }
 
 class _MyPageScreenState extends ConsumerState<MyPageScreen> {
+  _RegisteredGoodsSort _registeredSort = _RegisteredGoodsSort.latest;
+
+  List<GoodsItem> _sortRegisteredGoods(List<GoodsItem> items) {
+    final sorted = [...items];
+    int compareLatest(GoodsItem a, GoodsItem b) {
+      if (a.createdAt != null && b.createdAt != null) {
+        final cmp = b.createdAt!.compareTo(a.createdAt!);
+        if (cmp != 0) return cmp;
+      }
+      final dateCmp = b.givenDate.compareTo(a.givenDate);
+      if (dateCmp != 0) return dateCmp;
+      final aId = int.tryParse(a.id);
+      final bId = int.tryParse(b.id);
+      if (aId != null && bId != null) return bId.compareTo(aId);
+      return b.id.compareTo(a.id);
+    }
+
+    switch (_registeredSort) {
+      case _RegisteredGoodsSort.latest:
+        sorted.sort(compareLatest);
+      case _RegisteredGoodsSort.name:
+        sorted.sort((a, b) {
+          final cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          return cmp != 0 ? cmp : compareLatest(a, b);
+        });
+      case _RegisteredGoodsSort.status:
+        sorted.sort((a, b) {
+          if (a.isReceived != b.isReceived) {
+            return a.isReceived ? 1 : -1;
+          }
+          return compareLatest(a, b);
+        });
+    }
+    return sorted;
+  }
   @override
   void initState() {
     super.initState();
@@ -42,6 +87,17 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
           g.receiver.trim().replaceFirst(RegExp(r'^@+'), '');
       return cleanUserName.isNotEmpty && cleanReceiver == cleanUserName;
     }).toList();
+    final registeredGoods = _sortRegisteredGoods(
+      goods.where((g) {
+        if (user.id.isNotEmpty &&
+            g.createdById != null &&
+            g.createdById!.isNotEmpty) {
+          return g.createdById == user.id;
+        }
+        final cleanGiver = g.giver.trim().replaceFirst(RegExp(r'^@+'), '');
+        return cleanUserName.isNotEmpty && cleanGiver == cleanUserName;
+      }).toList(),
+    );
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final isCompact = MediaQuery.sizeOf(context).width < 768;
 
@@ -235,6 +291,125 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                               label: const Text('수령 인증'),
                             ),
                             onTap: () => context.go('/goods/${g.id}/verify'),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            '내가 등록한 굿즈',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.secondaryContainer,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${registeredGoods.length}건',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          DropdownButtonHideUnderline(
+                            child: DropdownButton<_RegisteredGoodsSort>(
+                              value: _registeredSort,
+                              isDense: true,
+                              items: _RegisteredGoodsSort.values
+                                  .map(
+                                    (s) => DropdownMenuItem(
+                                      value: s,
+                                      child: Text(
+                                        s.label,
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setState(() => _registeredSort = val);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (registeredGoods.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            '아직 등록한 굿즈가 없어요.',
+                            style: TextStyle(color: AppColors.onSurfaceVariant),
+                          ),
+                        )
+                      else
+                        ...registeredGoods.map(
+                          (g) => ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: AppImage(
+                                source: g.coverPhoto,
+                                width: 48,
+                                height: 48,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            title: Text(
+                              g.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              '받는 사람 ${g.receiverHandle} · 전달일 ${g.givenDate}',
+                            ),
+                            trailing: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: g.isReceived
+                                    ? AppColors.surfaceContainerHigh
+                                    : AppColors.tertiaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                g.isReceived ? '수령 완료' : '수령 대기',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: g.isReceived
+                                      ? AppColors.onSurfaceVariant
+                                      : AppColors.onTertiaryContainer,
+                                ),
+                              ),
+                            ),
+                            onTap: () => context.go('/goods'),
                           ),
                         ),
                     ],

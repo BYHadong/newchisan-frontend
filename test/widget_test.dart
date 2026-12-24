@@ -7,7 +7,7 @@ import 'package:newchisan_frontend/router/app_router.dart';
 import 'package:newchisan_frontend/state/app_state.dart';
 
 void main() {
-  testWidgets('Home schedule renders 5 nav items, joins, and toggles calendar',
+  testWidgets('Home schedule renders 4 nav items, joins, and toggles calendar',
       (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -22,7 +22,8 @@ void main() {
     expect(find.text('굿즈대장'), findsOneWidget);
     expect(find.text('임시 사용'), findsOneWidget);
     expect(find.text('마이페이지'), findsOneWidget);
-    expect(find.text('새 예약'), findsOneWidget);
+    expect(find.text('새 예약'), findsNothing);
+    expect(find.text('새 예약 만들기'), findsOneWidget);
 
     await tester.tap(find.text('참가하기'));
     await tester.pumpAndSettle();
@@ -62,6 +63,12 @@ void main() {
 
     await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
     await tester.pumpAndSettle();
+
+    final element = tester.element(find.byType(NewchisanApp));
+    final container = ProviderScope.containerOf(element);
+    container
+        .read(currentUserProvider.notifier)
+        .login(email: 'jiho@example.com');
 
     appRouter.go('/goods');
     await tester.pumpAndSettle();
@@ -151,15 +158,15 @@ void main() {
 
     appRouter.go('/');
     await tester.pumpAndSettle();
-    expect(find.text('새 예약'), findsOneWidget);
+    expect(find.text('새 예약 만들기'), findsOneWidget);
 
     container.read(roleProvider.notifier).setRole(UserRole.general);
     await tester.pumpAndSettle();
-    expect(find.text('새 예약'), findsNothing);
+    expect(find.text('새 예약 만들기'), findsNothing);
 
     container.read(roleProvider.notifier).setRole(UserRole.admin);
     await tester.pumpAndSettle();
-    expect(find.text('새 예약'), findsOneWidget);
+    expect(find.text('새 예약 만들기'), findsOneWidget);
     expect(find.text('운영 콘솔'), findsOneWidget);
   });
 
@@ -230,8 +237,8 @@ void main() {
     await tester.enterText(fields.at(2), '@박');
     await tester.pumpAndSettle();
 
-    expect(find.text('@박지호'), findsOneWidget);
-    await tester.tap(find.text('@박지호'));
+    expect(find.text('@박지호 · #m-2'), findsOneWidget);
+    await tester.tap(find.text('@박지호 · #m-2'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('굿즈 등록하기'));

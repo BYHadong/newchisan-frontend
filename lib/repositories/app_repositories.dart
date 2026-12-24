@@ -327,6 +327,8 @@ class TempUseRepository {
     required DateTime date,
     required String detailPurpose,
     required String requester,
+    String? startTime,
+    String? endTime,
   }) async {
     if (!ApiConfig.enableRemoteApi) return null;
     final isoDate =
@@ -337,6 +339,8 @@ class TempUseRepository {
         'use_date': isoDate,
         'detail_purpose': detailPurpose,
         'user_name': requester,
+        if (startTime != null && startTime.isNotEmpty) 'start_time': startTime,
+        if (endTime != null && endTime.isNotEmpty) 'end_time': endTime,
       },
     );
     final data = res.data;

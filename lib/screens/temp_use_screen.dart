@@ -157,7 +157,7 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          item.dateLabel,
+                                          item.displayDateLabel,
                                           style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
@@ -242,7 +242,19 @@ class TempUseCreateScreen extends ConsumerStatefulWidget {
 class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
   DateTime _selectedDate =
       ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 20);
+  TimeOfDay _startTime = const TimeOfDay(hour: 14, minute: 0);
+  TimeOfDay _endTime = const TimeOfDay(hour: 16, minute: 0);
+  String? _timeError;
   final _purposeCtrl = TextEditingController();
+
+  String _formatTime(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  bool _isValidTimeRange() {
+    final startMins = _startTime.hour * 60 + _startTime.minute;
+    final endMins = _endTime.hour * 60 + _endTime.minute;
+    return endMins > startMins;
+  }
 
   @override
   void dispose() {
@@ -344,6 +356,144 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  '시작 시간 (몇 시부터)',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                InkWell(
+                                  onTap: () async {
+                                    final picked = await showTimePicker(
+                                      context: context,
+                                      initialTime: _startTime,
+                                    );
+                                    if (picked != null) {
+                                      setState(() {
+                                        _startTime = picked;
+                                        _timeError = _isValidTimeRange()
+                                            ? null
+                                            : '종료 시간은 시작 시간보다 늦어야 해요.';
+                                      });
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 13,
+                                      vertical: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surfaceContainer,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: AppColors.outline,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _formatTime(_startTime),
+                                            style:
+                                                const TextStyle(fontSize: 14),
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.access_time,
+                                          size: 18,
+                                          color: AppColors.onSurfaceVariant,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  '종료 시간 (몇 시까지)',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                InkWell(
+                                  onTap: () async {
+                                    final picked = await showTimePicker(
+                                      context: context,
+                                      initialTime: _endTime,
+                                    );
+                                    if (picked != null) {
+                                      setState(() {
+                                        _endTime = picked;
+                                        _timeError = _isValidTimeRange()
+                                            ? null
+                                            : '종료 시간은 시작 시간보다 늦어야 해요.';
+                                      });
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 13,
+                                      vertical: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surfaceContainer,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: AppColors.outline,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _formatTime(_endTime),
+                                            style:
+                                                const TextStyle(fontSize: 14),
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.access_time,
+                                          size: 18,
+                                          color: AppColors.onSurfaceVariant,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_timeError != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _timeError!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.red.shade700,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
                       const Text(
                         '사용 목적',
                         style: TextStyle(
@@ -376,6 +526,12 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                           const SizedBox(width: 10),
                           FilledButton.icon(
                             onPressed: () async {
+                              if (!_isValidTimeRange()) {
+                                setState(() {
+                                  _timeError = '종료 시간은 시작 시간보다 늦어야 해요.';
+                                });
+                                return;
+                              }
                               final purpose = _purposeCtrl.text.trim().isEmpty
                                   ? '굿즈 정리와 포장을 위해 잠시 사용해요.'
                                   : _purposeCtrl.text.trim();
@@ -388,6 +544,8 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                                     detailPurpose: purpose,
                                     requester:
                                         requester.isEmpty ? '김서윤' : requester,
+                                    startTime: _formatTime(_startTime),
+                                    endTime: _formatTime(_endTime),
                                   );
                               if (context.mounted) {
                                 context.go('/temp-use/$id/complete');
@@ -556,6 +714,13 @@ class TempUseCompleteScreen extends ConsumerWidget {
                               const SizedBox(height: 14),
                               _SummaryRow(
                                   label: '사용 날짜', value: item.fullDateLabel),
+                              if (item.timeRangeLabel != null) ...[
+                                const SizedBox(height: 9),
+                                _SummaryRow(
+                                  label: '사용 시간',
+                                  value: item.timeRangeLabel!,
+                                ),
+                              ],
                               const SizedBox(height: 9),
                               _SummaryRow(
                                   label: '사용 목적', value: item.detailPurpose),

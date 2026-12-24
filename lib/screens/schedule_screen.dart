@@ -18,6 +18,7 @@ class ScheduleScreen extends ConsumerStatefulWidget {
 
 class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   bool _showCalendar = false;
+  String? _loadError;
   DateTime _focusedDay =
       ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 14);
   DateTime _selectedDay =
@@ -26,12 +27,26 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() {
+    Future.microtask(_loadInitial);
+  }
+
+  Future<void> _loadInitial() async {
+    if (!mounted) return;
+    setState(() => _loadError = null);
+    await ref.read(currentUserProvider.notifier).refreshMeAsync();
+    try {
+      await ref
+          .read(reservationsProvider.notifier)
+          .refreshFromApi(rethrowError: true);
+    } on ApiException catch (e) {
       if (mounted) {
-        ref.read(currentUserProvider.notifier).refreshMeAsync();
-        ref.read(reservationsProvider.notifier).refreshFromApi();
+        setState(() => _loadError = e.message);
       }
-    });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadError = '일정을 불러오지 못했습니다.');
+      }
+    }
   }
 
   @override
@@ -208,14 +223,37 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                         ],
                         Expanded(
                           child: reservations.isEmpty
-                              ? const Center(
-                                  child: Text(
-                                    '등록된 일정이 없습니다.',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: AppColors.onSurfaceVariant,
-                                    ),
-                                  ),
+                              ? Center(
+                                  child: _loadError != null
+                                      ? Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              _loadError!,
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                color:
+                                                    AppColors.onSurfaceVariant,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            OutlinedButton.icon(
+                                              onPressed: _loadInitial,
+                                              icon: const Icon(
+                                                Icons.refresh,
+                                                size: 16,
+                                              ),
+                                              label: const Text('다시 시도'),
+                                            ),
+                                          ],
+                                        )
+                                      : const Text(
+                                          '등록된 일정이 없습니다.',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: AppColors.onSurfaceVariant,
+                                          ),
+                                        ),
                                 )
                               : ListView.separated(
                                   itemCount: reservations.length,

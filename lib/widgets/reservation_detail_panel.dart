@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -212,7 +214,9 @@ class ReservationDetailPanel extends ConsumerWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          reservation.notice,
+                          reservation.notice.trim().isEmpty
+                              ? '등록된 공지사항이 없습니다.'
+                              : reservation.notice,
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.onSurfaceVariant,
@@ -323,8 +327,11 @@ class ReservationDetailPanel extends ConsumerWidget {
                               ? '${Uri.base.origin}$path'
                               : path;
                           Clipboard.setData(ClipboardData(text: fullUrl));
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          final messenger = ScaffoldMessenger.of(context);
+                          messenger.hideCurrentSnackBar();
+                          final controller = messenger.showSnackBar(
                             SnackBar(
+                              duration: const Duration(seconds: 5),
                               content: Text('게스트 초대 링크가 복사되었습니다: $fullUrl'),
                               action: SnackBarAction(
                                 label: '열기',
@@ -332,6 +339,11 @@ class ReservationDetailPanel extends ConsumerWidget {
                               ),
                             ),
                           );
+                          final timer = Timer(
+                            const Duration(seconds: 5),
+                            controller.close,
+                          );
+                          controller.closed.whenComplete(timer.cancel);
                         }
                       : null,
                   icon: const Icon(Icons.link, size: 18),

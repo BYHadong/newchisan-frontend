@@ -215,6 +215,8 @@ class GoodsItem {
     required this.givenDate,
     required this.receiver,
     this.receiverUserId,
+    this.createdById,
+    this.createdAt,
     required this.receivedDate,
     required this.description,
     required this.photoAssets,
@@ -229,6 +231,8 @@ class GoodsItem {
   final String givenDate;
   final String receiver;
   final String? receiverUserId;
+  final String? createdById;
+  final String? createdAt;
   final String receivedDate;
   final String description;
   final List<String> photoAssets;
@@ -260,6 +264,8 @@ class GoodsItem {
       givenDate: givenDate,
       receiver: receiver,
       receiverUserId: receiverUserId,
+      createdById: createdById,
+      createdAt: createdAt,
       receivedDate: receivedDate ?? this.receivedDate,
       description: description,
       photoAssets: photoAssets,
@@ -278,6 +284,8 @@ class GoodsItem {
       givenDate: (json['given_date'] ?? '').toString(),
       receiver: (json['receiver'] ?? '').toString(),
       receiverUserId: json['receiver_user_id']?.toString(),
+      createdById: (json['created_by_id'] ?? json['createdById'])?.toString(),
+      createdAt: (json['created_at'] ?? json['createdAt'])?.toString(),
       receivedDate: (json['received_date'] ?? '미수령').toString(),
       description: (json['description'] ?? '').toString(),
       photoAssets: (json['photo_assets'] as List<dynamic>? ?? const [])
@@ -299,6 +307,8 @@ class TempUseItem {
     required this.detailPurpose,
     required this.requester,
     required this.createdAt,
+    this.startTime,
+    this.endTime,
     this.isCompleted = false,
   });
 
@@ -310,10 +320,42 @@ class TempUseItem {
   final String detailPurpose;
   final String requester;
   final String createdAt;
+  final String? startTime;
+  final String? endTime;
   final bool isCompleted;
 
+  String? get timeRangeLabel {
+    if (startTime != null && endTime != null) {
+      return '$startTime–$endTime';
+    }
+    return startTime ?? endTime;
+  }
+
+  String get displayDateLabel {
+    final range = timeRangeLabel;
+    if (range != null && !dateLabel.contains(range)) {
+      const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+      final wd = weekdays[date.weekday - 1];
+      return '${date.month}월 ${date.day}일 ($wd) · $range';
+    }
+    return dateLabel;
+  }
+
+  static String? _normalizeTime(dynamic raw) {
+    if (raw == null) return null;
+    final s = raw.toString().trim();
+    if (s.isEmpty) return null;
+    final parts = s.split(':');
+    if (parts.length >= 2) {
+      return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
+    }
+    return s;
+  }
+
   factory TempUseItem.fromJson(Map<String, dynamic> json) {
-    final dt = DateTime.tryParse(json['date']?.toString() ?? '') ??
+    final dt = DateTime.tryParse(
+          (json['use_date'] ?? json['date'])?.toString() ?? '',
+        ) ??
         DateTime(2026, 11, 20);
     return TempUseItem(
       id: (json['id'] ?? '').toString(),
@@ -324,6 +366,8 @@ class TempUseItem {
       detailPurpose: (json['detail_purpose'] ?? '').toString(),
       requester: (json['requester'] ?? '').toString(),
       createdAt: (json['created_at'] ?? '').toString(),
+      startTime: _normalizeTime(json['start_time'] ?? json['startTime']),
+      endTime: _normalizeTime(json['end_time'] ?? json['endTime']),
       isCompleted: json['is_completed'] == true,
     );
   }
