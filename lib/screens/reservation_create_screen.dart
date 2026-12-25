@@ -40,6 +40,7 @@ class _ReservationCreateScreenState
   TimeOfDay _startTime = const TimeOfDay(hour: 14, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 16, minute: 0);
   String _selectedAsset = '';
+  bool _isRecruitmentClosed = false;
   bool _initialized = false;
   bool _loadingEdit = false;
   bool _isUploading = false;
@@ -85,6 +86,7 @@ class _ReservationCreateScreenState
     _descController.text = r.description;
     _noticeController.text = r.notice;
     _selectedAsset = r.imageAsset;
+    _isRecruitmentClosed = r.isRecruitmentClosed;
     final s = r.startDate.toLocal();
     final e = (r.endDate ?? r.startDate.add(const Duration(hours: 2))).toLocal();
     _selectedDate = DateTime(s.year, s.month, s.day);
@@ -450,6 +452,36 @@ class _ReservationCreateScreenState
                                   hintText: '모임 장소, 준비물, 진행 방식 등을 적어주세요.',
                                 ),
                               ),
+                              if (widget.editId != null) ...[
+                                const SizedBox(height: 16),
+                                Material(
+                                  color: AppColors.surfaceContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: SwitchListTile(
+                                    title: const Text(
+                                      '모집 마감',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    subtitle: const Text(
+                                      '켜면 신규 참가 신청을 받지 않아요. (기존 참가자 취소는 가능)',
+                                      style: TextStyle(fontSize: 12),
+                                    ),
+                                    value: _isRecruitmentClosed,
+                                    onChanged: (v) => setState(
+                                      () => _isRecruitmentClosed = v,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      side: const BorderSide(
+                                        color: AppColors.outlineVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 22),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
@@ -532,6 +564,8 @@ class _ReservationCreateScreenState
                                                       notice: notice,
                                                       imageAsset:
                                                           _selectedAsset,
+                                                      isRecruitmentClosed:
+                                                          _isRecruitmentClosed,
                                                     );
                                               } else {
                                                 final currentUser = ref.read(

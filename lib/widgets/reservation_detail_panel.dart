@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import 'app_image.dart';
 import 'image_lightbox.dart';
 import 'responsive_dialog.dart';
+import 'web_dialog_helper.dart';
 
 const inviteExpiryOptions = <(String, String)>[
   ('5m', '5분'),
@@ -46,7 +47,7 @@ class ReservationDetailPanel extends ConsumerWidget {
             reservation.hostName == currentUser.name);
 
     Future<void> confirmDelete() async {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showWebDialog<bool>(
         context: context,
         builder: (ctx) => ResponsiveAlertDialog(
           maxContentWidth: 420,
@@ -93,7 +94,7 @@ class ReservationDetailPanel extends ConsumerWidget {
 
     Future<void> copyInvite() async {
       var selected = '7d';
-      final expiresIn = await showDialog<String>(
+      final expiresIn = await showWebDialog<String>(
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setDialogState) => ResponsiveAlertDialog(
@@ -236,15 +237,19 @@ class ReservationDetailPanel extends ConsumerWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: AppColors.tertiaryContainer,
+                    color: reservation.isClosed
+                        ? AppColors.surfaceContainerHigh
+                        : AppColors.tertiaryContainer,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    reservation.status,
-                    style: const TextStyle(
+                    reservation.effectiveStatusLabel,
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.onTertiaryContainer,
+                      color: reservation.isClosed
+                          ? AppColors.onSurfaceVariant
+                          : AppColors.onTertiaryContainer,
                     ),
                   ),
                 ),
@@ -499,10 +504,42 @@ class ReservationDetailPanel extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 FilledButton(
-                  onPressed: toggleJoin,
-                  child: Text(isJoined ? '참가 취소' : '참가하기'),
+                  onPressed:
+                      (reservation.isClosed && !isJoined) ? null : toggleJoin,
+                  child: Text(
+                    isJoined
+                        ? '참가 취소'
+                        : (reservation.isClosed ? '모집 마감됨' : '참가하기'),
+                  ),
                 ),
                 if (canManage) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      try {
+                        await ref
+                            .read(reservationsProvider.notifier)
+                            .setRecruitmentClosedAsync(
+                              reservation.id,
+                              !reservation.isRecruitmentClosed,
+                            );
+                      } on ApiException catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(content: Text(e.message)));
+                        }
+                      } catch (_) {}
+                    },
+                    icon: Icon(
+                      reservation.isRecruitmentClosed
+                          ? Icons.lock_open_outlined
+                          : Icons.lock_outline,
+                      size: 16,
+                    ),
+                    label: Text(
+                      reservation.isRecruitmentClosed ? '모집 재개' : '모집 마감',
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [

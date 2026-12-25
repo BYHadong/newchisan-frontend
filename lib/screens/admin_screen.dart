@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/responsive_dialog.dart';
+import '../widgets/web_dialog_helper.dart';
 
 class AdminScreen extends ConsumerStatefulWidget {
   const AdminScreen({super.key});
@@ -729,7 +730,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                             color: AppColors.primaryStrong,
                           ),
                           onPressed: () async {
-                            final confirmed = await showDialog<bool>(
+                            final confirmed = await showWebDialog<bool>(
                               context: context,
                               builder: (ctx) => ResponsiveAlertDialog(
                                 maxContentWidth: 420,

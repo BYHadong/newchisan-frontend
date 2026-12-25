@@ -7,7 +7,9 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/responsive_dialog.dart';
+import '../widgets/temp_use_filter_dialog.dart';
 import '../widgets/themed_pickers.dart';
+import '../widgets/web_dialog_helper.dart';
 
 bool canManageTempUse(TempUseItem item, AppUser currentUser, UserRole role) {
   if (role == UserRole.admin || currentUser.role == UserRole.admin) {
@@ -21,8 +23,28 @@ bool canManageTempUse(TempUseItem item, AppUser currentUser, UserRole role) {
       item.requester.trim() == currentUser.name.trim();
 }
 
-Future<bool> _confirmDeleteTempUse(BuildContext context, TempUseItem item) async {
-  final result = await showDialog<bool>(
+(Color, Color) _tempUseStatusColors(TempUseStatus status) {
+  return switch (status) {
+    TempUseStatus.upcoming => (
+        AppColors.tertiaryContainer,
+        AppColors.onTertiaryContainer,
+      ),
+    TempUseStatus.inProgress => (
+        AppColors.secondaryContainer,
+        AppColors.onSecondaryContainer,
+      ),
+    TempUseStatus.completed => (
+        AppColors.surfaceContainerHigh,
+        AppColors.onSurfaceVariant,
+      ),
+  };
+}
+
+Future<bool> _confirmDeleteTempUse(
+  BuildContext context,
+  TempUseItem item,
+) async {
+  final result = await showWebDialog<bool>(
     context: context,
     builder: (ctx) => ResponsiveAlertDialog(
       maxContentWidth: 420,
@@ -52,6 +74,7 @@ class TempUseListScreen extends ConsumerStatefulWidget {
 
 class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
   bool _showCalendar = false;
+  TempUseFilterOptions _filter = const TempUseFilterOptions();
   late DateTime _selectedDay;
   late DateTime _focusedDay;
 
@@ -112,16 +135,31 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
     final items = ref.watch(tempUsesProvider);
     final currentUser = ref.watch(currentUserProvider);
     final role = ref.watch(roleProvider);
-    final upcomingCount = items.where((e) => !e.isCompleted).length;
+    final now = DateTime.now();
+    final filteredItems = _filter.apply(
+      items,
+      userId: currentUser.id,
+      userName: currentUser.name,
+      now: now,
+    );
+    final upcomingCount = filteredItems
+        .where((e) => e.effectiveStatusAt(now) == TempUseStatus.upcoming)
+        .length;
+    final inProgressCount = filteredItems
+        .where((e) => e.effectiveStatusAt(now) == TempUseStatus.inProgress)
+        .length;
     final visibleItems = _showCalendar
-        ? items.where((t) => isSameDay(t.date, _selectedDay)).toList()
-        : items;
-    final isCompact = MediaQuery.sizeOf(context).width < 768;
+        ? filteredItems.where((t) => isSameDay(t.date, _selectedDay)).toList()
+        : filteredItems;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isCompact = screenWidth < 768;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 16 : 52,
-        vertical: isCompact ? 18 : 32,
+      padding: EdgeInsets.fromLTRB(
+        isCompact ? 16 : 52,
+        isCompact ? 18 : 32,
+        isCompact ? 16 : 52,
+        isCompact ? 32 : 36,
       ),
       child: Center(
         child: ConstrainedBox(
@@ -174,7 +212,7 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
               const SizedBox(height: 22),
               Container(
                 width: double.infinity,
-                padding: EdgeInsets.all(isCompact ? 16 : 24),
+                padding: EdgeInsets.all(isCompact ? 12 : 24),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceLowest,
                   borderRadius: BorderRadius.circular(22),
@@ -189,18 +227,19 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              '임시 사용 ${items.length}건',
+                              '임시 사용 ${filteredItems.length}건',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.onSurface,
                               ),
                             ),
-                            const SizedBox(width: 10),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 9,
@@ -217,6 +256,42 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.onTertiaryContainer,
                                 ),
+                              ),
+                            ),
+                            if (inProgressCount > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.secondaryContainer,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '사용 중 $inProgressCount건',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.onSecondaryContainer,
+                                  ),
+                                ),
+                              ),
+                            Badge(
+                              isLabelVisible: _filter.hasActiveFilters,
+                              label: Text('${_filter.activeCount}'),
+                              child: IconButton.outlined(
+                                tooltip: '임시 사용 필터',
+                                onPressed: () async {
+                                  final next = await TempUseFilterDialog.show(
+                                    context,
+                                    initialOptions: _filter,
+                                  );
+                                  if (next != null && mounted) {
+                                    setState(() => _filter = next);
+                                  }
+                                },
+                                icon: const Icon(Icons.tune, size: 18),
                               ),
                             ),
                           ],
@@ -239,17 +314,26 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                         firstDay: DateTime.utc(2025, 1, 1),
                         lastDay: DateTime.utc(2028, 12, 31),
                         focusedDay: _focusedDay,
-                        rowHeight: AppCalendarConfig.rowHeight,
-                        daysOfWeekHeight: AppCalendarConfig.daysOfWeekHeight,
+                        availableGestures: AvailableGestures.horizontalSwipe,
+                        rowHeight:
+                            AppCalendarConfig.rowHeightForWidth(screenWidth),
+                        daysOfWeekHeight:
+                            AppCalendarConfig.daysOfWeekHeightForWidth(
+                          screenWidth,
+                        ),
                         calendarStyle: AppCalendarConfig.buildCalendarStyle(),
                         selectedDayPredicate: (day) =>
                             isSameDay(_selectedDay, day),
-                        eventLoader: (day) => items
+                        eventLoader: (day) => filteredItems
                             .where((t) => isSameDay(t.date, day))
                             .toList(),
                         headerStyle: const HeaderStyle(
                           formatButtonVisible: false,
                           titleCentered: true,
+                          leftChevronMargin: EdgeInsets.zero,
+                          rightChevronMargin: EdgeInsets.zero,
+                          leftChevronPadding: EdgeInsets.all(8),
+                          rightChevronPadding: EdgeInsets.all(8),
                           titleTextFormatter: AppCalendarConfig.formatYearMonth,
                         ),
                         daysOfWeekStyle: const DaysOfWeekStyle(
@@ -280,8 +364,9 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                       ),
                       const SizedBox(height: 12),
                       Container(
+                        width: double.infinity,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
+                          horizontal: 12,
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
@@ -289,16 +374,18 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: AppColors.outlineVariant),
                         ),
-                        child: Row(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Expanded(
-                              child: Text(
-                                '${_selectedDay.month}월 ${_selectedDay.day}일 (${AppCalendarConfig.weekdayText(_selectedDay)}) 임시 사용 ${visibleItems.length}건',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.onSurface,
-                                ),
+                            Text(
+                              '${_selectedDay.month}월 ${_selectedDay.day}일 (${AppCalendarConfig.weekdayText(_selectedDay)}) 임시 사용 ${visibleItems.length}건',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.onSurface,
                               ),
                             ),
                             FilledButton.tonalIcon(
@@ -317,14 +404,32 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 32),
                         child: Center(
-                          child: Text(
-                            _showCalendar
-                                ? '선택한 날짜에 등록된 임시 사용이 없습니다.'
-                                : '등록된 임시 사용 내역이 없습니다.',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: AppColors.onSurfaceVariant,
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _filter.hasActiveFilters
+                                    ? '조건에 맞는 임시 사용 내역이 없습니다.'
+                                    : (_showCalendar
+                                        ? '선택한 날짜에 등록된 임시 사용이 없습니다.'
+                                        : '등록된 임시 사용 내역이 없습니다.'),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                              ),
+                              if (_filter.hasActiveFilters) ...[
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  onPressed: () => setState(
+                                    () => _filter =
+                                        const TempUseFilterOptions(),
+                                  ),
+                                  icon: const Icon(Icons.restart_alt, size: 16),
+                                  label: const Text('필터 초기화'),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),
@@ -332,6 +437,8 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                       final item = visibleItems[idx];
                       final canManage =
                           canManageTempUse(item, currentUser, role);
+                      final status = item.effectiveStatusAt(now);
+                      final (badgeBg, badgeFg) = _tempUseStatusColors(status);
                       return Column(
                         children: [
                           InkWell(
@@ -380,19 +487,15 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: item.isCompleted
-                                          ? AppColors.surfaceContainerHigh
-                                          : AppColors.tertiaryContainer,
+                                      color: badgeBg,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
-                                      item.isCompleted ? '사용 완료' : '예정',
+                                      status.label,
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
-                                        color: item.isCompleted
-                                            ? AppColors.onSurfaceVariant
-                                            : AppColors.onTertiaryContainer,
+                                        color: badgeFg,
                                       ),
                                     ),
                                   ),
@@ -400,6 +503,7 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                                     const SizedBox(width: 4),
                                     IconButton(
                                       tooltip: '임시 사용 수정',
+                                      visualDensity: VisualDensity.compact,
                                       icon: const Icon(
                                         Icons.edit_outlined,
                                         size: 18,
@@ -411,6 +515,7 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                                     ),
                                     IconButton(
                                       tooltip: '임시 사용 삭제',
+                                      visualDensity: VisualDensity.compact,
                                       icon: const Icon(
                                         Icons.delete_outline,
                                         size: 18,
@@ -752,6 +857,8 @@ class TempUseCompleteScreen extends ConsumerWidget {
         : (items.isNotEmpty ? items.first : null);
     final canManage =
         item != null && canManageTempUse(item, currentUser, role);
+    final status = item?.effectiveStatus ?? TempUseStatus.upcoming;
+    final (badgeBg, badgeFg) = _tempUseStatusColors(status);
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     final isCompact = MediaQuery.sizeOf(context).width < 768;
 
@@ -808,14 +915,14 @@ class TempUseCompleteScreen extends ConsumerWidget {
                                     Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                        color: AppColors.tertiaryContainer,
+                                        color: badgeBg,
                                         borderRadius:
                                             BorderRadius.circular(24),
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.check,
                                         size: 22,
-                                        color: AppColors.onTertiaryContainer,
+                                        color: badgeFg,
                                       ),
                                     ),
                                     const SizedBox(width: 10),
@@ -825,15 +932,15 @@ class TempUseCompleteScreen extends ConsumerWidget {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: AppColors.tertiaryContainer,
+                                        color: badgeBg,
                                         borderRadius: BorderRadius.circular(8),
                                       ),
-                                      child: const Text(
-                                        '등록 완료',
+                                      child: Text(
+                                        item.statusLabel,
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
-                                          color: AppColors.onTertiaryContainer,
+                                          color: badgeFg,
                                         ),
                                       ),
                                     ),

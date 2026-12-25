@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import 'responsive_dialog.dart';
+import 'web_dialog_helper.dart';
 
 class ScheduleFilterOptions {
   const ScheduleFilterOptions({
@@ -52,8 +53,11 @@ class ScheduleFilterOptions {
                   (userName.trim().isNotEmpty && p.name == userName)),
         );
     final filtered = items.where((r) {
-      if (status == '모집 중' && r.status != '모집 중') return false;
-      if (status == '마감' && !r.status.contains('마감')) return false;
+      if (status == '모집 중' &&
+          (r.isClosed || r.effectiveStatusLabel != '모집 중')) {
+        return false;
+      }
+      if (status == '마감' && !r.isClosed) return false;
       if (participation == '참가 중' && !isMine(r)) return false;
       if (participation == '미참가' && isMine(r)) return false;
       return true;
@@ -81,7 +85,7 @@ class ScheduleFilterDialog extends StatefulWidget {
     BuildContext context, {
     required ScheduleFilterOptions initialOptions,
   }) {
-    return showDialog<ScheduleFilterOptions>(
+    return showWebDialog<ScheduleFilterOptions>(
       context: context,
       builder: (_) => ScheduleFilterDialog(initialOptions: initialOptions),
     );

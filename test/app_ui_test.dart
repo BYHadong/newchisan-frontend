@@ -547,4 +547,134 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, '취소'));
     await tester.pumpAndSettle();
   });
+
+  testWidgets(
+      'Schedule shows recruitment badges, host toggles 모집 마감/재개, and non-joined cannot join while joined can cancel',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    expect(find.text('모집 중'), findsWidgets);
+
+    // Select res-4 where 최하늘 is host
+    await tester.tap(find.text('커피 테이스팅'));
+    await tester.pumpAndSettle();
+    expect(find.text('모집 마감'), findsOneWidget);
+
+    await tester.tap(find.text('모집 마감'));
+    await tester.pumpAndSettle();
+    expect(find.text('모집 재개'), findsOneWidget);
+    expect(find.text('모집 마감'), findsWidgets);
+
+    // Joined host still sees 참가 취소 enabled
+    expect(find.widgetWithText(FilledButton, '참가 취소'), findsOneWidget);
+
+    // Switch to res-1 (where 최하늘 is NOT host and NOT joined) and close it via notifier
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(NewchisanApp)));
+    await tester.runAsync(() async {
+      await container
+          .read(reservationsProvider.notifier)
+          .setRecruitmentClosedAsync('res-1', true);
+    });
+    await tester.tap(find.text('가을 독서 모임'));
+    await tester.pumpAndSettle();
+
+    final closedBtn = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '모집 마감됨'),
+    );
+    expect(closedBtn.onPressed, isNull);
+
+    // Filter by 마감 shows res-1 and res-4 (2 items)
+    await tester.tap(find.byTooltip('일정 필터'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, '마감'));
+    await tester.tap(find.widgetWithText(FilledButton, '적용'));
+    await tester.pumpAndSettle();
+    expect(find.text('예약 2개'), findsOneWidget);
+  });
+
+  testWidgets(
+      'GuestInviteScreen blocks registration when recruitment is closed while keeping cancel enabled',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final fakeRepo = _FakeReservationRepository(
+      inviteToReturn: InviteDetails(
+        token: 'closed-invite',
+        inviterName: '최하늘',
+        isExpired: false,
+        canRegister: false,
+        expiresAt: DateTime(2026, 12, 30, 12, 0),
+        reservation: Reservation(
+          id: 'res-1',
+          dateLabel: '11월 14일 (토)',
+          fullDateTimeLabel: '2026년 11월 14일 (토)',
+          startDate: DateTime(2026, 11, 14, 14, 0),
+          endDate: DateTime(2026, 11, 14, 16, 0),
+          title: '가을 독서 모임',
+          description: '모임',
+          notice: '공지',
+          hostName: '김서윤',
+          isRecruitmentClosed: true,
+          imageAsset: 'assets/images/event_book.png',
+          inviteToken: 'closed-invite',
+          participants: const [],
+        ),
+        participants: const [
+          Participant(id: 'p-1', name: '김서윤', isHost: true),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          reservationRepositoryProvider.overrideWithValue(fakeRepo),
+        ],
+        child: const MaterialApp(
+          home: GuestInviteScreen(token: 'closed-invite'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('invite-recruitment-closed-banner')),
+        findsOneWidget);
+    final submitBtn = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '모집 마감됨'),
+    );
+    expect(submitBtn.onPressed, isNull);
+    final cancelBtn = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, '등록 취소'),
+    );
+    expect(cancelBtn.onPressed, isNotNull);
+  });
+
+  testWidgets('Mobile 360x640 schedule calendar scrolls without overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('캘린더'));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(find.text('가을 독서 모임'), findsOneWidget);
+  });
 }

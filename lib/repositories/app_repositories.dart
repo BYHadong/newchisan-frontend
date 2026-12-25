@@ -167,6 +167,7 @@ class ReservationRepository {
     DateTime? endAt,
     int? maxParticipants,
     String? imageAsset,
+    bool? isRecruitmentClosed,
   }) async {
     if (!ApiConfig.enableRemoteApi) return null;
     final res = await _client.patch<Map<String, dynamic>>(
@@ -179,6 +180,8 @@ class ReservationRepository {
         if (endAt != null) 'end_at': endAt.toUtc().toIso8601String(),
         if (maxParticipants != null) 'max_participants': maxParticipants,
         if (imageAsset != null) 'image_asset': imageAsset,
+        if (isRecruitmentClosed != null)
+          'is_recruitment_closed': isRecruitmentClosed,
       },
     );
     final data = res.data;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'responsive_dialog.dart';
+import 'web_dialog_helper.dart';
 
 class GoodsFilterOptions {
   const GoodsFilterOptions({
@@ -40,7 +41,7 @@ class GoodsFilterDialog extends StatefulWidget {
     BuildContext context, {
     required GoodsFilterOptions initialOptions,
   }) {
-    return showDialog<GoodsFilterOptions>(
+    return showWebDialog<GoodsFilterOptions>(
       context: context,
       builder: (_) => GoodsFilterDialog(initialOptions: initialOptions),
     );

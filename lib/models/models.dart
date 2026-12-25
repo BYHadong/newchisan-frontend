@@ -82,6 +82,7 @@ class Reservation {
     this.hostId,
     this.maxParticipants = 12,
     this.status = '모집 중',
+    this.isRecruitmentClosed = false,
     required this.imageAsset,
     required this.participants,
     required this.inviteToken,
@@ -99,9 +100,18 @@ class Reservation {
   final String? hostId;
   final int maxParticipants;
   final String status;
+  final bool isRecruitmentClosed;
   final String imageAsset;
   final List<Participant> participants;
   final String inviteToken;
+
+  bool get isClosed =>
+      isRecruitmentClosed ||
+      status.contains('마감') ||
+      participants.length >= maxParticipants;
+
+  String get effectiveStatusLabel =>
+      status == '취소됨' ? '취소됨' : (isClosed ? '모집 마감' : '모집 중');
 
   String get scheduleDateLabel {
     final end = endDate;
@@ -171,6 +181,7 @@ class Reservation {
     String? hostId,
     int? maxParticipants,
     String? status,
+    bool? isRecruitmentClosed,
     String? imageAsset,
     List<Participant>? participants,
     String? inviteToken,
@@ -188,6 +199,7 @@ class Reservation {
       hostId: hostId ?? this.hostId,
       maxParticipants: maxParticipants ?? this.maxParticipants,
       status: status ?? this.status,
+      isRecruitmentClosed: isRecruitmentClosed ?? this.isRecruitmentClosed,
       imageAsset: imageAsset ?? this.imageAsset,
       participants: participants ?? this.participants,
       inviteToken: inviteToken ?? this.inviteToken,
@@ -211,6 +223,8 @@ class Reservation {
       hostId: json['host_id']?.toString(),
       maxParticipants: (json['max_participants'] as num?)?.toInt() ?? 10,
       status: (json['status'] ?? '모집 중').toString(),
+      isRecruitmentClosed: json['is_recruitment_closed'] == true ||
+          json['isRecruitmentClosed'] == true,
       imageAsset:
           (json['image_asset'] ?? 'assets/images/event_book.png').toString(),
       participants: (json['participants'] as List<dynamic>? ?? [])
@@ -444,6 +458,16 @@ class GoodsItem {
   }
 }
 
+enum TempUseStatus {
+  upcoming('UPCOMING', '예정'),
+  inProgress('IN_PROGRESS', '사용 중'),
+  completed('COMPLETED', '사용 완료');
+
+  const TempUseStatus(this.code, this.label);
+  final String code;
+  final String label;
+}
+
 class TempUseItem {
   const TempUseItem({
     required this.id,
@@ -472,6 +496,39 @@ class TempUseItem {
   final String? startTime;
   final String? endTime;
   final bool isCompleted;
+
+  TempUseStatus effectiveStatusAt([DateTime? now]) {
+    if (isCompleted) return TempUseStatus.completed;
+    final refNow = now ?? DateTime.now();
+
+    (int, int) parseHm(String? raw, int defH, int defM) {
+      if (raw == null) return (defH, defM);
+      final parts = raw.split(':');
+      if (parts.length < 2) return (defH, defM);
+      final h = int.tryParse(parts[0]) ?? defH;
+      final m = int.tryParse(parts[1]) ?? defM;
+      return (h, m);
+    }
+
+    final (sH, sM) = parseHm(startTime, 0, 0);
+    final startDt = DateTime(date.year, date.month, date.day, sH, sM);
+
+    final DateTime endDt;
+    if (endTime == null) {
+      endDt = DateTime(date.year, date.month, date.day, 23, 59, 59);
+    } else {
+      final (eH, eM) = parseHm(endTime, 23, 59);
+      endDt = DateTime(date.year, date.month, date.day, eH, eM);
+    }
+
+    if (!refNow.isBefore(endDt)) return TempUseStatus.completed;
+    if (!refNow.isBefore(startDt)) return TempUseStatus.inProgress;
+    return TempUseStatus.upcoming;
+  }
+
+  TempUseStatus get effectiveStatus => effectiveStatusAt();
+  String get statusLabel => effectiveStatus.label;
+  bool get isEffectiveCompleted => effectiveStatus == TempUseStatus.completed;
 
   TempUseItem copyWith({
     DateTime? date,

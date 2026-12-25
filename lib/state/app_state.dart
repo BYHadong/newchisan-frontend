@@ -638,6 +638,7 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
     required String description,
     required String notice,
     required String imageAsset,
+    bool? isRecruitmentClosed,
   }) async {
     try {
       final updated = await ref.read(reservationRepositoryProvider).update(
@@ -648,6 +649,7 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
             startAt: startDate,
             endAt: endDate,
             imageAsset: imageAsset,
+            isRecruitmentClosed: isRecruitmentClosed,
           );
       if (updated != null) {
         state = [
@@ -678,6 +680,51 @@ class ReservationsNotifier extends Notifier<List<Reservation>> {
       notice: notice,
       imageAsset: imageAsset,
     );
+    if (isRecruitmentClosed != null) {
+      state = [
+        for (final r in state)
+          if (r.id == id)
+            r.copyWith(
+              isRecruitmentClosed: isRecruitmentClosed,
+              status: isRecruitmentClosed ? '모집 마감' : '모집 중',
+            )
+          else
+            r,
+      ];
+    }
+  }
+
+  Future<void> setRecruitmentClosedAsync(String id, bool closed) async {
+    try {
+      final updated = await ref.read(reservationRepositoryProvider).update(
+            id,
+            isRecruitmentClosed: closed,
+          );
+      if (updated != null) {
+        state = [
+          for (final r in state)
+            if (r.id == id) updated else r,
+        ];
+        return;
+      }
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {}
+    state = [
+      for (final r in state)
+        if (r.id == id)
+          r.copyWith(
+            isRecruitmentClosed: closed,
+            status: closed ? '모집 마감' : '모집 중',
+          )
+        else
+          r,
+    ];
   }
 
   Future<void> deleteReservationAsync(String reservationId) async {

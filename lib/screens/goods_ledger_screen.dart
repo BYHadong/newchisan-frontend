@@ -15,6 +15,7 @@ import '../widgets/goods_filter_dialog.dart';
 import '../widgets/image_lightbox.dart';
 import '../widgets/photo_drop_zone.dart';
 import '../widgets/responsive_dialog.dart';
+import '../widgets/web_dialog_helper.dart';
 
 bool canVerifyGoodsReceipt(GoodsItem item, AppUser user) {
   if (user.role == UserRole.admin) return true;
@@ -1550,12 +1551,12 @@ class _GoodsMenuButton extends ConsumerWidget {
       icon: const Icon(Icons.more_vert, size: 20),
       onSelected: (value) async {
         if (value == 'edit') {
-          await showDialog<void>(
+          await showWebDialog<void>(
             context: context,
             builder: (_) => _GoodsEditDialog(item: item),
           );
         } else if (value == 'delete') {
-          final ok = await showDialog<bool>(
+          final ok = await showWebDialog<bool>(
             context: context,
             builder: (dialogContext) => ResponsiveAlertDialog(
               maxContentWidth: 420,

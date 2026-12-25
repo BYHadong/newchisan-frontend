@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
 import '../widgets/image_lightbox.dart';
 import '../widgets/responsive_dialog.dart';
+import '../widgets/web_dialog_helper.dart';
 
 const _guestNicknamePrefKey = 'guest_invite_nickname';
 
@@ -53,6 +54,7 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
   List<Participant>? _participants;
   DateTime? _expiresAt;
   bool _expired = false;
+  bool _canRegister = true;
   bool _invalid = false;
   Timer? _ticker;
   DateTime _now = DateTime.now();
@@ -93,7 +95,8 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
           _fetchedReservation = details.reservation;
           _participants = details.participants;
           _expiresAt = details.expiresAt;
-          _expired = details.isExpired || !details.canRegister;
+          _expired = details.isExpired;
+          _canRegister = details.canRegister;
         });
         _startTicker();
       }
@@ -184,7 +187,7 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     final nickCtrl = TextEditingController(text: _nicknameController.text);
     final pinCtrl = TextEditingController();
     String? error;
-    final done = await showDialog<bool>(
+    final done = await showWebDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => ResponsiveAlertDialog(
@@ -681,6 +684,66 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     );
   }
 
+  Widget _recruitmentClosedBanner({required bool isCompact}) {
+    return Container(
+      key: const Key('invite-recruitment-closed-banner'),
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 22,
+        vertical: isCompact ? 14 : 18,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: isCompact ? 44 : 52,
+            height: isCompact ? 44 : 52,
+            decoration: const BoxDecoration(
+              color: AppColors.surfaceLowest,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.lock_outline,
+              size: isCompact ? 24 : 28,
+              color: AppColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '모집 마감',
+                  style: TextStyle(
+                    fontSize: isCompact ? 12 : 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '모집이 마감된 일정입니다. 신규 게스트 참가 신청은 마감되었으며, 참가자 명단 확인 및 기존 등록 취소는 가능합니다.',
+                  style: TextStyle(
+                    fontSize: isCompact ? 13 : 14,
+                    color: AppColors.onSurface,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLanding(
     Reservation? reservation,
     List<Participant> participants,
@@ -688,6 +751,10 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
     bool isCompact,
   ) {
     final thumb = isCompact ? 82.0 : 104.0;
+    final isRecruitmentClosed =
+        (reservation != null && reservation.isClosed) ||
+            (!_expired && !_canRegister);
+    final registrationClosed = _expired || isRecruitmentClosed;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 1080),
       child: Flex(
@@ -741,6 +808,10 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                   ),
                   const SizedBox(height: 16),
                   _expiryBanner(isCompact: isCompact),
+                  if (!_expired && isRecruitmentClosed) ...[
+                    const SizedBox(height: 12),
+                    _recruitmentClosedBanner(isCompact: isCompact),
+                  ],
                   const SizedBox(height: 16),
                   if (reservation != null)
                     Container(
@@ -850,7 +921,7 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                     TextField(
                       key: const Key('guest-nickname-field'),
                       controller: _nicknameController,
-                      enabled: !_expired,
+                      enabled: !registrationClosed,
                       decoration: const InputDecoration(
                         hintText: '예: 달빛책방',
                         helperText: '다른 참가자에게도 닉네임이 보여요.',
@@ -866,7 +937,7 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                     TextField(
                       key: const Key('guest-pin-field'),
                       controller: _pinController,
-                      enabled: !_expired,
+                      enabled: !registrationClosed,
                       obscureText: true,
                       keyboardType: TextInputType.number,
                       maxLength: 4,
@@ -892,8 +963,13 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
                       ),
-                      onPressed: (_expired || _submitting) ? null : _submit,
-                      child: Text(_expired ? '신규 등록 마감' : '게스트로 참가하기'),
+                      onPressed:
+                          (registrationClosed || _submitting) ? null : _submit,
+                      child: Text(
+                        _expired
+                            ? '신규 등록 마감'
+                            : (isRecruitmentClosed ? '모집 마감됨' : '게스트로 참가하기'),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     TextButton(

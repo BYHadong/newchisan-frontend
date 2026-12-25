@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:table_calendar/table_calendar.dart';
 
 import 'package:newchisan_frontend/main.dart';
 import 'package:newchisan_frontend/models/models.dart';
@@ -11,6 +12,7 @@ import 'package:newchisan_frontend/state/app_state.dart';
 import 'package:newchisan_frontend/widgets/app_image.dart';
 import 'package:newchisan_frontend/widgets/goods_filter_dialog.dart';
 import 'package:newchisan_frontend/widgets/image_lightbox.dart';
+import 'package:newchisan_frontend/widgets/temp_use_filter_dialog.dart';
 
 void main() {
   setUpAll(() async {
@@ -604,6 +606,118 @@ void main() {
     expect(find.text('14:00 ~ 16:00 (2시간)'), findsOneWidget);
     expect(find.text('등록 일자'), findsNothing);
     expect(find.textContaining('2026.11.14'), findsNothing);
+  });
+
+  testWidgets(
+      'TempUseFilterDialog filters by status, owner, sort, empty reset CTA, and syncs with calendar',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NewchisanApp)),
+    );
+    final now = DateTime.now();
+    final futureDate = DateTime(now.year, now.month, now.day)
+        .add(const Duration(days: 5));
+    container.read(tempUsesProvider.notifier).addTempUse(
+          date: futureDate,
+          detailPurpose: '미래 예정 임시 사용',
+          requester: '최하늘',
+          startTime: '10:00',
+          endTime: '12:00',
+        );
+
+    appRouter.go('/temp-use');
+    await tester.pumpAndSettle();
+
+    // Past Nov 2026 items auto-transition to 사용 완료; future item is 예정 1건
+    expect(find.text('예정 1건'), findsOneWidget);
+    expect(find.text('사용 완료'), findsWidgets);
+    expect(find.text('예정'), findsOneWidget);
+
+    // Filter by 예정 + 내 등록만
+    await tester.tap(find.byTooltip('임시 사용 필터'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TempUseFilterDialog), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '예정'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '내 등록만'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '최신순'));
+    await tester.tap(find.widgetWithText(FilledButton, '적용'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('임시 사용 1건'), findsOneWidget);
+    expect(find.text('미래 예정 임시 사용'), findsOneWidget);
+    expect(find.text('굿즈 정리와 포장'), findsNothing);
+
+    // Calendar mode also applies the active filter
+    await tester.tap(find.text('캘린더'));
+    await tester.pumpAndSettle();
+    final cal = tester.widget<TableCalendar<TempUseItem>>(
+      find.byType(TableCalendar<TempUseItem>),
+    );
+    expect(cal.eventLoader!(DateTime(2026, 11, 20)), isEmpty);
+    expect(cal.eventLoader!(futureDate).length, 1);
+
+    // Switch back to list and filter to empty state (사용 중 when none active at 23:59, or 내 등록만 + 사용 완료)
+    await tester.tap(find.text('목록순'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('임시 사용 필터'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, '사용 완료'));
+    await tester.tap(find.widgetWithText(FilledButton, '적용'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('조건에 맞는 임시 사용 내역이 없습니다.'), findsOneWidget);
+    expect(find.text('필터 초기화'), findsOneWidget);
+
+    await tester.tap(find.text('필터 초기화'));
+    await tester.pumpAndSettle();
+    expect(find.text('임시 사용 4건'), findsOneWidget);
+  });
+
+  testWidgets(
+      'TempUse calendar on 360x640 mobile uses horizontalSwipe, compact rowHeight, and scrolls vertically without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/temp-use');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('캘린더'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final calendar = tester.widget<TableCalendar<TempUseItem>>(
+      find.byType(TableCalendar<TempUseItem>),
+    );
+    expect(calendar.availableGestures, AvailableGestures.horizontalSwipe);
+    expect(calendar.rowHeight, lessThan(50.0));
+
+    final scrollableFinder = find.byType(Scrollable).first;
+    final beforeOffset =
+        tester.state<ScrollableState>(scrollableFinder).position.pixels;
+
+    await tester.drag(
+      find.byType(TableCalendar<TempUseItem>),
+      const Offset(0, -260),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final afterOffset =
+        tester.state<ScrollableState>(scrollableFinder).position.pixels;
+    expect(afterOffset, greaterThan(beforeOffset));
   });
 }
 

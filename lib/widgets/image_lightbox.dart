@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'app_image.dart';
+import 'web_dialog_helper.dart';
 
 class ImageLightbox extends StatefulWidget {
   const ImageLightbox({
@@ -19,7 +20,7 @@ class ImageLightbox extends StatefulWidget {
   }) {
     if (images.isEmpty) return Future.value();
     final safeIndex = initialIndex.clamp(0, images.length - 1);
-    return showGeneralDialog<void>(
+    return showWebGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: '이미지 닫기',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../theme/app_theme.dart';
+import 'web_dialog_helper.dart';
 
 /// Shared Korean numeric calendar configuration for `table_calendar` and
 /// themed date pickers.
@@ -11,6 +12,10 @@ class AppCalendarConfig {
   static const List<String> weekdayLetters = ['일', '월', '화', '수', '목', '금', '토'];
   static const double rowHeight = 58.0;
   static const double daysOfWeekHeight = 34.0;
+
+  static double rowHeightForWidth(double width) => width < 768 ? 45.0 : rowHeight;
+  static double daysOfWeekHeightForWidth(double width) =>
+      width < 768 ? 28.0 : daysOfWeekHeight;
 
   /// Formats [date] as `yyyy.MM` (e.g. `2026.12`).
   static String formatYearMonth(DateTime date, [dynamic _]) {
@@ -226,7 +231,7 @@ class ThemedDateField extends StatefulWidget {
   }) async {
     final first = firstDate ?? DateTime(2026, 1, 1);
     final last = lastDate ?? DateTime(2027, 12, 31);
-    final picked = await showDialog<DateTime>(
+    final picked = await showWebDialog<DateTime>(
       context: context,
       barrierColor: Colors.black26,
       builder: (ctx) => _ThemedCalendarDialog(
@@ -309,7 +314,7 @@ class _ThemedTimeFieldState extends State<ThemedTimeField> {
 
   Future<void> _openPicker() async {
     setState(() => _isOpen = true);
-    final picked = await showDialog<TimeOfDay>(
+    final picked = await showWebDialog<TimeOfDay>(
       context: context,
       barrierColor: Colors.black26,
       builder: (ctx) => _ThemedTimeDropdownDialog(initialTime: widget.value),

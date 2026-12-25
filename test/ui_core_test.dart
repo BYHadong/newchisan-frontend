@@ -9,6 +9,7 @@ import 'package:newchisan_frontend/state/app_state.dart';
 import 'package:newchisan_frontend/theme/app_theme.dart';
 import 'package:newchisan_frontend/widgets/responsive_dialog.dart';
 import 'package:newchisan_frontend/widgets/themed_pickers.dart';
+import 'package:newchisan_frontend/widgets/web_dialog_helper.dart';
 
 void main() {
   test('buildAppTheme configures NanumGothic fontFamily and fallback', () {
@@ -435,5 +436,110 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('15:30'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('TempUseItem.effectiveStatusAt transitions upcoming -> inProgress -> completed',
+      () {
+    final item = TempUseItem(
+      id: 't-status',
+      date: DateTime(2026, 12, 25),
+      dateLabel: '',
+      fullDateLabel: '',
+      purpose: '테스트',
+      detailPurpose: '테스트',
+      requester: '최하늘',
+      createdAt: '',
+      startTime: '14:00',
+      endTime: '16:00',
+      isCompleted: false,
+    );
+
+    expect(
+      item.effectiveStatusAt(DateTime(2026, 12, 25, 13, 59)),
+      TempUseStatus.upcoming,
+    );
+    expect(
+      item.effectiveStatusAt(DateTime(2026, 12, 25, 14, 0)),
+      TempUseStatus.inProgress,
+    );
+    expect(
+      item.effectiveStatusAt(DateTime(2026, 12, 25, 15, 30)),
+      TempUseStatus.inProgress,
+    );
+    expect(
+      item.effectiveStatusAt(DateTime(2026, 12, 25, 16, 0)),
+      TempUseStatus.completed,
+    );
+
+    final manualCompleted = item.copyWith(isCompleted: true);
+    expect(
+      manualCompleted.effectiveStatusAt(DateTime(2026, 12, 25, 10, 0)),
+      TempUseStatus.completed,
+    );
+  });
+
+  test('DialogHistoryCoordinator handles hardware back, normal close, and nested LIFO',
+      () {
+    var pushed = <int>[];
+    var historyBackCount = 0;
+    var closedDialogs = <String>[];
+
+    final coordinator = DialogHistoryCoordinator(
+      pushHistory: (id) => pushed.add(id),
+      historyBack: () => historyBackCount++,
+    );
+
+    // No dialog open -> handlePopState returns false (router handles it)
+    expect(coordinator.handlePopState(), isFalse);
+
+    // Nested LIFO: open A, then open B
+    final entryA = coordinator.openDialog(() => closedDialogs.add('A'));
+    final entryB = coordinator.openDialog(() => closedDialogs.add('B'));
+    expect(pushed, [1, 2]);
+    expect(coordinator.openCount, 2);
+
+    // Hardware back pops ONLY top dialog B
+    expect(coordinator.handlePopState(), isTrue);
+    expect(closedDialogs, ['B']);
+    expect(entryB.closedByPopState, isTrue);
+    coordinator.completeDialog(entryB);
+    // Because B was closed by popstate, no synthetic history.back() is called
+    expect(historyBackCount, 0);
+
+    // Normal close of A (Cancel/OK button) calls historyBack and ignores synthetic popstate
+    coordinator.completeDialog(entryA);
+    expect(historyBackCount, 1);
+    expect(coordinator.syntheticBackIgnoreCount, 1);
+    expect(coordinator.handlePopState(), isTrue);
+    expect(coordinator.syntheticBackIgnoreCount, 0);
+    expect(coordinator.openCount, 0);
+  });
+
+  test('Reservation.isRecruitmentClosed and effectiveStatusLabel', () {
+    final openRes = Reservation(
+      id: 'r-open',
+      dateLabel: '',
+      fullDateTimeLabel: '',
+      startDate: DateTime(2026, 12, 26, 14, 0),
+      title: '열린 모임',
+      description: '',
+      notice: '',
+      hostName: '최하늘',
+      maxParticipants: 10,
+      status: '모집 중',
+      isRecruitmentClosed: false,
+      imageAsset: '',
+      participants: const [],
+      inviteToken: 'tok',
+    );
+    expect(openRes.isClosed, isFalse);
+    expect(openRes.effectiveStatusLabel, '모집 중');
+
+    final closedRes = openRes.copyWith(isRecruitmentClosed: true);
+    expect(closedRes.isClosed, isTrue);
+    expect(closedRes.effectiveStatusLabel, '모집 마감');
+
+    final cancelledRes = closedRes.copyWith(status: '취소됨');
+    expect(cancelledRes.effectiveStatusLabel, '취소됨');
   });
 }
