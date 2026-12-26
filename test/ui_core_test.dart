@@ -542,4 +542,51 @@ void main() {
     final cancelledRes = closedRes.copyWith(status: '취소됨');
     expect(cancelledRes.effectiveStatusLabel, '취소됨');
   });
+
+  testWidgets('LoginScreen and SignupScreen render cleanly at 320x568 without overflow or mid-word CTA wrap',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const LoginScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('아직 계정이 없나요?'), findsOneWidget);
+    expect(find.text('이메일과 비밀번호를 입력해 주세요.'), findsOneWidget);
+    final signupCta = find.descendant(
+      of: find.byType(TextButton).last,
+      matching: find.text('회원가입'),
+    );
+    expect(signupCta, findsOneWidget);
+    expect(tester.getSize(signupCta).height, lessThan(30));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const SignupScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('이미 계정이 있나요?'), findsOneWidget);
+    final loginCta = find.descendant(
+      of: find.byType(TextButton).last,
+      matching: find.text('로그인'),
+    );
+    expect(loginCta, findsOneWidget);
+    expect(tester.getSize(loginCta).height, lessThan(30));
+  });
 }

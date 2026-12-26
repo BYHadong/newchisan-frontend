@@ -61,7 +61,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.sizeOf(context).width >= 860;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= 860;
+    final isCompact = screenWidth < 360;
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: Column(
@@ -74,7 +76,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Expanded(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: isCompact
+                    ? const EdgeInsets.symmetric(horizontal: 12, vertical: 16)
+                    : const EdgeInsets.all(24),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: isWide ? 820 : 420),
                   child: Card(
@@ -124,7 +128,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.all(32),
+                              padding: EdgeInsets.all(isCompact ? 20 : 32),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 mainAxisSize: MainAxisSize.min,
@@ -137,10 +141,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  const Text(
+                                  Text(
                                     '이메일과 비밀번호를 입력해 주세요.',
                                     style: TextStyle(
-                                        color: AppColors.onSurfaceVariant),
+                                      fontSize: isCompact ? 13 : 14,
+                                      color: AppColors.onSurfaceVariant,
+                                    ),
                                   ),
                                   const SizedBox(height: 20),
                                   AutofillGroup(
@@ -194,9 +200,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         : const Text('로그인'),
                                   ),
                                   const SizedBox(height: 10),
-                                  TextButton(
+                                  _AuthSwitchPrompt(
+                                    prompt: '아직 계정이 없나요?',
+                                    actionLabel: '회원가입',
                                     onPressed: () => context.go('/signup'),
-                                    child: const Text('아직 계정이 없나요? 회원가입'),
                                   ),
                                 ],
                               ),
@@ -294,7 +301,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.sizeOf(context).width >= 860;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= 860;
+    final isCompact = screenWidth < 360;
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: Column(
@@ -307,7 +316,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           Expanded(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: isCompact
+                    ? const EdgeInsets.symmetric(horizontal: 12, vertical: 16)
+                    : const EdgeInsets.all(24),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: isWide ? 820 : 420),
                   child: Card(
@@ -357,7 +368,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                             ),
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.all(32),
+                              padding: EdgeInsets.all(isCompact ? 20 : 32),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 mainAxisSize: MainAxisSize.min,
@@ -456,9 +467,10 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                         : const Text('회원가입'),
                                   ),
                                   const SizedBox(height: 10),
-                                  TextButton(
+                                  _AuthSwitchPrompt(
+                                    prompt: '이미 계정이 있나요?',
+                                    actionLabel: '로그인',
                                     onPressed: () => context.go('/login'),
-                                    child: const Text('이미 계정이 있나요? 로그인'),
                                   ),
                                 ],
                               ),
@@ -478,6 +490,50 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 }
 
+class _AuthSwitchPrompt extends StatelessWidget {
+  const _AuthSwitchPrompt({
+    required this.prompt,
+    required this.actionLabel,
+    required this.onPressed,
+  });
+
+  final String prompt;
+  final String actionLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 2,
+        children: [
+          Text(
+            prompt,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.onSurfaceVariant,
+            ),
+          ),
+          TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              actionLabel,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _AuthHeader extends StatelessWidget {
   const _AuthHeader({required this.actionLabel, required this.onAction});
 
@@ -486,16 +542,21 @@ class _AuthHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.sizeOf(context).width >= 768;
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 768;
+    final isCompact = width < 360;
     return Container(
       height: 71,
       color: AppColors.surface,
-      padding: EdgeInsets.symmetric(horizontal: isWide ? 52 : 16),
+      padding: EdgeInsets.symmetric(
+        horizontal: isWide ? 52 : (isCompact ? 10 : 16),
+      ),
       child: Row(
         children: [
           InkWell(
             onTap: () => context.go('/'),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
                   padding:
@@ -513,25 +574,45 @@ class _AuthHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                const Text(
+                SizedBox(width: isCompact ? 6 : 10),
+                Text(
                   '뉴치산',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontSize: isCompact ? 18 : 22,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 18),
+          SizedBox(width: isCompact ? 6 : 18),
           TextButton.icon(
             onPressed: () => context.go('/'),
             icon: const Icon(Icons.calendar_month_outlined, size: 16),
             label: const Text('캘린더'),
-            style:
-                TextButton.styleFrom(foregroundColor: AppColors.primaryStrong),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.primaryStrong,
+              padding: isCompact
+                  ? const EdgeInsets.symmetric(horizontal: 6, vertical: 4)
+                  : null,
+              minimumSize: isCompact ? Size.zero : null,
+              tapTargetSize:
+                  isCompact ? MaterialTapTargetSize.shrinkWrap : null,
+            ),
           ),
           const Spacer(),
           OutlinedButton(
             onPressed: onAction,
+            style: isCompact
+                ? OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  )
+                : null,
             child: Text(actionLabel),
           ),
         ],
