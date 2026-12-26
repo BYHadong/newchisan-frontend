@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../core/api_client.dart';
+import '../core/server_time.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -22,6 +23,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   bool _showCalendar = false;
   ScheduleFilterOptions _filter = const ScheduleFilterOptions();
   String? _loadError;
+  DateTime _serverNow = ServerClock.now();
   DateTime _focusedDay =
       ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 14);
   DateTime _selectedDay =
@@ -36,7 +38,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   Future<void> _loadInitial() async {
     if (!mounted) return;
     setState(() => _loadError = null);
+    final serverNowFuture = ref.read(serverTimeFetcherProvider)();
     await ref.read(currentUserProvider.notifier).refreshMeAsync();
+    final fetchedNow = await serverNowFuture;
+    if (mounted) {
+      setState(() => _serverNow = fetchedNow);
+    }
     try {
       await ref
           .read(reservationsProvider.notifier)
@@ -171,17 +178,20 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                                   },
                                 ),
                               ),
-                              const Spacer(),
-                              Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Align(
                                   alignment: Alignment.centerRight,
-                                  child: ViewModeToggle(
-                                    isCalendar: _showCalendar,
-                                    listLabel: '일정순',
-                                    calendarLabel: '캘린더',
-                                    onChanged: (v) =>
-                                        setState(() => _showCalendar = v),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: ViewModeToggle(
+                                      isCalendar: _showCalendar,
+                                      listLabel: '일정순',
+                                      calendarLabel: '캘린더',
+                                      onChanged: (v) =>
+                                          setState(() => _showCalendar = v),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -237,31 +247,36 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                           Expanded(
                             child: visibleReservations.isEmpty
                                 ? Center(
-                                    child: (_loadError != null &&
-                                            reservations.isEmpty)
-                                        ? Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                _loadError!,
-                                                style: const TextStyle(
-                                                  fontSize: 14,
-                                                  color: AppColors
-                                                      .onSurfaceVariant,
+                                    child: SingleChildScrollView(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
+                                      child: (_loadError != null &&
+                                              reservations.isEmpty)
+                                          ? Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  _loadError!,
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    color: AppColors
+                                                        .onSurfaceVariant,
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(height: 12),
-                                              OutlinedButton.icon(
-                                                onPressed: _loadInitial,
-                                                icon: const Icon(
-                                                  Icons.refresh,
-                                                  size: 16,
+                                                const SizedBox(height: 12),
+                                                OutlinedButton.icon(
+                                                  onPressed: _loadInitial,
+                                                  icon: const Icon(
+                                                    Icons.refresh,
+                                                    size: 16,
+                                                  ),
+                                                  label: const Text('다시 시도'),
                                                 ),
-                                                label: const Text('다시 시도'),
-                                              ),
-                                            ],
-                                          )
-                                        : _buildEmptyState(role),
+                                              ],
+                                            )
+                                          : _buildEmptyState(role),
+                                    ),
                                   )
                                 : ListView.separated(
                                     itemCount: visibleReservations.length,
@@ -384,7 +399,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   ),
                 ),
               ),
-              if (role != UserRole.general)
+              if (role != UserRole.general &&
+                  !isPastCalendarDate(_selectedDay, _serverNow))
                 TextButton.icon(
                   onPressed: () {
                     final iso =
@@ -413,7 +429,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             color: AppColors.onSurfaceVariant,
           ),
         ),
-        if (_showCalendar && role != UserRole.general) ...[
+        if (_showCalendar &&
+            role != UserRole.general &&
+            !isPastCalendarDate(_selectedDay, _serverNow)) ...[
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: () {

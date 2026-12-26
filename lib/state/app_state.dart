@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/api_client.dart';
+import '../core/server_time.dart';
 import '../models/models.dart';
 import '../repositories/app_repositories.dart';
 
@@ -21,6 +22,13 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     );
   }
   return client;
+});
+
+typedef ServerTimeFetcher = Future<DateTime> Function();
+
+final serverTimeFetcherProvider = Provider<ServerTimeFetcher>((ref) {
+  final client = ref.watch(apiClientProvider);
+  return () => ServerClock.fetchNow(client);
 });
 
 final uploadRepositoryProvider = Provider<UploadRepository>(

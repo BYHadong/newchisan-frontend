@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../core/api_client.dart';
 import '../theme/app_theme.dart';
 
 class AppImage extends StatelessWidget {
@@ -48,6 +49,30 @@ class AppImage extends StatelessWidget {
     final normalized = normalizeAsset(source.trim());
     if (normalized.isEmpty) {
       return _placeholder();
+    }
+
+    if (normalized.startsWith('/media/')) {
+      final apiUri = Uri.tryParse(ApiConfig.baseUrl);
+      final resolved = (apiUri != null && apiUri.hasScheme)
+          ? '${apiUri.origin}$normalized'
+          : normalized;
+      return Image.network(
+        resolved,
+        width: width,
+        height: height,
+        fit: fit,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return SizedBox(
+            width: width,
+            height: height,
+            child: const Center(
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          );
+        },
+        errorBuilder: (_, _, _) => _placeholder(),
+      );
     }
 
     if (normalized.startsWith('http://') || normalized.startsWith('https://')) {

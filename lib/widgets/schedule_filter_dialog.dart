@@ -70,7 +70,10 @@ class ScheduleFilterOptions {
         return b.id.compareTo(a.id);
       });
     } else {
-      filtered.sort((a, b) => a.startDate.compareTo(b.startDate));
+      filtered.sort((a, b) {
+        final cmp = b.startDate.compareTo(a.startDate);
+        return cmp != 0 ? cmp : b.id.compareTo(a.id);
+      });
     }
     return filtered;
   }

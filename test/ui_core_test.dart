@@ -1,4 +1,5 @@
 import 'package:newchisan_frontend/core/api_client.dart';
+import 'package:newchisan_frontend/core/server_time.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,9 +8,11 @@ import 'package:go_router/go_router.dart';
 import 'package:newchisan_frontend/models/models.dart';
 import 'package:newchisan_frontend/screens/auth_screens.dart';
 import 'package:newchisan_frontend/screens/reservation_create_screen.dart';
+import 'package:newchisan_frontend/screens/temp_use_screen.dart';
 import 'package:newchisan_frontend/state/app_state.dart';
 import 'package:newchisan_frontend/theme/app_theme.dart';
 import 'package:newchisan_frontend/widgets/responsive_dialog.dart';
+import 'package:newchisan_frontend/widgets/schedule_filter_dialog.dart';
 import 'package:newchisan_frontend/widgets/themed_pickers.dart';
 import 'package:newchisan_frontend/widgets/web_dialog_helper.dart';
 
@@ -613,5 +616,138 @@ void main() {
       type: DioExceptionType.badResponse,
     );
     expect(err.response?.statusCode, 429);
+  });
+
+  test('computeDefaultScheduleSlots rounds up to 30-min slots and adds 2h', () {
+    final s1 = computeDefaultScheduleSlots(
+      DateTime(2026, 12, 27, 8, 1),
+      allowNextDayEnd: true,
+    );
+    expect(s1.date, DateTime(2026, 12, 27));
+    expect(s1.startTime, const TimeOfDay(hour: 8, minute: 30));
+    expect(s1.endTime, const TimeOfDay(hour: 10, minute: 30));
+
+    final s2 = computeDefaultScheduleSlots(
+      DateTime(2026, 12, 27, 8, 30),
+      allowNextDayEnd: true,
+    );
+    expect(s2.startTime, const TimeOfDay(hour: 8, minute: 30));
+    expect(s2.endTime, const TimeOfDay(hour: 10, minute: 30));
+
+    final s3 = computeDefaultScheduleSlots(
+      DateTime(2026, 12, 27, 23, 45),
+      allowNextDayEnd: true,
+    );
+    expect(s3.date, DateTime(2026, 12, 28));
+    expect(s3.startTime, const TimeOfDay(hour: 0, minute: 0));
+    expect(s3.endTime, const TimeOfDay(hour: 2, minute: 0));
+
+    final tClamp = computeDefaultScheduleSlots(
+      DateTime(2026, 12, 27, 22, 15),
+      allowNextDayEnd: false,
+    );
+    expect(tClamp.date, DateTime(2026, 12, 27));
+    expect(tClamp.startTime, const TimeOfDay(hour: 22, minute: 30));
+    expect(tClamp.endTime, const TimeOfDay(hour: 23, minute: 30));
+
+    final tRoll = computeDefaultScheduleSlots(
+      DateTime(2026, 12, 27, 23, 15),
+      allowNextDayEnd: false,
+    );
+    expect(tRoll.date, DateTime(2026, 12, 28));
+    expect(tRoll.startTime, const TimeOfDay(hour: 0, minute: 0));
+    expect(tRoll.endTime, const TimeOfDay(hour: 2, minute: 0));
+  });
+
+  test('ScheduleFilterOptions default 일정순 sorts newest date first (descending)',
+      () {
+    final older = Reservation(
+      id: '1',
+      dateLabel: '',
+      fullDateTimeLabel: '',
+      startDate: DateTime(2026, 11, 14, 14, 0),
+      title: '과거 모임',
+      description: '',
+      notice: '',
+      hostName: '하늘',
+      imageAsset: '',
+      participants: const [],
+      inviteToken: 't1',
+    );
+    final newer = Reservation(
+      id: '2',
+      dateLabel: '',
+      fullDateTimeLabel: '',
+      startDate: DateTime(2026, 12, 31, 20, 0),
+      title: '최신 모임',
+      description: '',
+      notice: '',
+      hostName: '하늘',
+      imageAsset: '',
+      participants: const [],
+      inviteToken: 't2',
+    );
+    final sorted = const ScheduleFilterOptions().apply(
+      [older, newer],
+      userId: 'm-1',
+      userName: '하늘',
+    );
+    expect(sorted.map((r) => r.id).toList(), ['2', '1']);
+  });
+
+  testWidgets(
+      'ReservationCreateScreen & TempUseCreateScreen clamp past ?date and auto-fill server clock slots',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final fixedServerNow = DateTime(2026, 12, 27, 8, 1);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          serverTimeFetcherProvider
+              .overrideWithValue(() async => fixedServerNow),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const Scaffold(
+            body: ReservationCreateScreen(initialDate: '2026-12-01'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('2026.12.27'), findsOneWidget);
+    expect(find.text('08:30'), findsOneWidget);
+    expect(find.text('10:30'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          serverTimeFetcherProvider
+              .overrideWithValue(() async => fixedServerNow),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const Scaffold(
+            body: TempUseCreateScreen(initialDate: '2026-12-01'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('2026.12.27'), findsOneWidget);
+    expect(find.text('08:30'), findsOneWidget);
+    expect(find.text('10:30'), findsOneWidget);
+
+    // Selecting past start time (07:30) shows validation message
+    await tester.tap(find.text('08:30'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('07:30'));
+    await tester.pumpAndSettle();
+    expect(find.text('현재 시각 이전 시간으로는 등록할 수 없어요.'), findsOneWidget);
   });
 }

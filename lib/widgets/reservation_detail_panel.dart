@@ -34,6 +34,18 @@ class ReservationDetailPanel extends ConsumerWidget {
     final role = ref.watch(roleProvider);
     final currentUser = ref.watch(currentUserProvider);
     final currentMemberName = currentUser.name;
+    final isHost =
+        (currentUser.id.isNotEmpty && reservation.hostId == currentUser.id) ||
+            ((reservation.hostId == null || reservation.hostId!.isEmpty) &&
+                currentMemberName.trim().isNotEmpty &&
+                reservation.hostName == currentMemberName) ||
+            reservation.participants.any(
+              (p) =>
+                  p.isHost &&
+                  ((currentUser.id.isNotEmpty && p.userId == currentUser.id) ||
+                      (currentMemberName.trim().isNotEmpty &&
+                          p.name == currentMemberName)),
+            );
     final isJoined = reservation.participants.any(
       (p) =>
           !p.isGuest &&
@@ -41,10 +53,7 @@ class ReservationDetailPanel extends ConsumerWidget {
               (currentMemberName.trim().isNotEmpty &&
                   p.name == currentMemberName)),
     );
-    final canManage = role == UserRole.admin ||
-        (currentUser.id.isNotEmpty && reservation.hostId == currentUser.id) ||
-        ((reservation.hostId == null || reservation.hostId!.isEmpty) &&
-            reservation.hostName == currentUser.name);
+    final canManage = role == UserRole.admin || isHost;
 
     Future<void> confirmDelete() async {
       final confirmed = await showWebDialog<bool>(
@@ -264,10 +273,12 @@ class ReservationDetailPanel extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   GestureDetector(
-                    onTap: () => ImageLightbox.show(
-                      context,
-                      images: [reservation.imageAsset],
-                    ),
+                    onTap: reservation.imageAsset.trim().isEmpty
+                        ? null
+                        : () => ImageLightbox.show(
+                              context,
+                              images: [reservation.imageAsset],
+                            ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(16),
                       child: AppImage(
@@ -502,16 +513,18 @@ class ReservationDetailPanel extends ConsumerWidget {
                     foregroundColor: AppColors.primaryStrong,
                   ),
                 ),
-                const SizedBox(height: 6),
-                FilledButton(
-                  onPressed:
-                      (reservation.isClosed && !isJoined) ? null : toggleJoin,
-                  child: Text(
-                    isJoined
-                        ? '참가 취소'
-                        : (reservation.isClosed ? '모집 마감됨' : '참가하기'),
+                if (!isHost) ...[
+                  const SizedBox(height: 6),
+                  FilledButton(
+                    onPressed:
+                        (reservation.isClosed && !isJoined) ? null : toggleJoin,
+                    child: Text(
+                      isJoined
+                          ? '참가 취소'
+                          : (reservation.isClosed ? '모집 마감됨' : '참가하기'),
+                    ),
                   ),
-                ),
+                ],
                 if (canManage) ...[
                   const SizedBox(height: 8),
                   OutlinedButton.icon(

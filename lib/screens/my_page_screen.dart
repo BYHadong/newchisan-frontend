@@ -27,9 +27,23 @@ class MyPageScreen extends ConsumerStatefulWidget {
 class _MyPageScreenState extends ConsumerState<MyPageScreen> {
   _RegisteredGoodsSort _registeredSort = _RegisteredGoodsSort.latest;
 
+  bool _isHostReservation(Reservation r, AppUser user) {
+    if (user.id.isNotEmpty && r.hostId == user.id) return true;
+    if ((r.hostId == null || r.hostId!.isEmpty) &&
+        user.name.trim().isNotEmpty &&
+        r.hostName == user.name) {
+      return true;
+    }
+    return r.participants.any(
+      (p) =>
+          p.isHost &&
+          ((user.id.isNotEmpty && p.userId == user.id) ||
+              (user.name.trim().isNotEmpty && p.name == user.name)),
+    );
+  }
+
   Widget _reservationTrailing(Reservation r, AppUser user) {
-    final isHost = (user.id.isNotEmpty && r.hostId == user.id) ||
-        r.hostName == user.name;
+    final isHost = _isHostReservation(r, user);
     final isJoined = r.participants.any(
       (p) =>
           !p.isGuest &&
@@ -297,10 +311,12 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                           (g) => ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: GestureDetector(
-                              onTap: () => ImageLightbox.show(
-                                context,
-                                images: g.photoAssets,
-                              ),
+                              onTap: g.coverPhoto.trim().isEmpty
+                                  ? null
+                                  : () => ImageLightbox.show(
+                                        context,
+                                        images: g.photoAssets,
+                                      ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
                                 child: AppImage(
@@ -408,10 +424,12 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                           (g) => ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: GestureDetector(
-                              onTap: () => ImageLightbox.show(
-                                context,
-                                images: g.photoAssets,
-                              ),
+                              onTap: g.coverPhoto.trim().isEmpty
+                                  ? null
+                                  : () => ImageLightbox.show(
+                                        context,
+                                        images: g.photoAssets,
+                                      ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
                                 child: AppImage(
@@ -469,9 +487,7 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                     child: Builder(
                       builder: (context) {
                         final myHosted = reservations
-                            .where((r) =>
-                                (user.id.isNotEmpty && r.hostId == user.id) ||
-                                r.hostName == user.name)
+                            .where((r) => _isHostReservation(r, user))
                             .toList();
                         return Card(
                           child: Padding(
@@ -520,10 +536,12 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                                     (r) => ListTile(
                                       contentPadding: EdgeInsets.zero,
                                       leading: GestureDetector(
-                                        onTap: () => ImageLightbox.show(
-                                          context,
-                                          images: [r.imageAsset],
-                                        ),
+                                        onTap: r.imageAsset.trim().isEmpty
+                                            ? null
+                                            : () => ImageLightbox.show(
+                                                  context,
+                                                  images: [r.imageAsset],
+                                                ),
                                         child: ClipRRect(
                                           borderRadius:
                                               BorderRadius.circular(10),
@@ -557,8 +575,7 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                       builder: (context) {
                         final myJoined = reservations
                             .where((r) =>
-                                !((user.id.isNotEmpty && r.hostId == user.id) ||
-                                    r.hostName == user.name) &&
+                                !_isHostReservation(r, user) &&
                                 r.participants.any((p) =>
                                     !p.isGuest &&
                                     ((user.id.isNotEmpty &&
@@ -613,10 +630,12 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                                     (r) => ListTile(
                                       contentPadding: EdgeInsets.zero,
                                       leading: GestureDetector(
-                                        onTap: () => ImageLightbox.show(
-                                          context,
-                                          images: [r.imageAsset],
-                                        ),
+                                        onTap: r.imageAsset.trim().isEmpty
+                                            ? null
+                                            : () => ImageLightbox.show(
+                                                  context,
+                                                  images: [r.imageAsset],
+                                                ),
                                         child: ClipRRect(
                                           borderRadius:
                                               BorderRadius.circular(10),

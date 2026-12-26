@@ -642,10 +642,12 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
       child: Row(
         children: [
           GestureDetector(
-            onTap: () => ImageLightbox.show(
-              context,
-              images: [reservation.imageAsset],
-            ),
+            onTap: reservation.imageAsset.trim().isEmpty
+                ? null
+                : () => ImageLightbox.show(
+                      context,
+                      images: [reservation.imageAsset],
+                    ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: AppImage(
@@ -827,10 +829,12 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                           Row(
                             children: [
                               GestureDetector(
-                                onTap: () => ImageLightbox.show(
-                                  context,
-                                  images: [reservation.imageAsset],
-                                ),
+                                onTap: reservation.imageAsset.trim().isEmpty
+                                    ? null
+                                    : () => ImageLightbox.show(
+                                          context,
+                                          images: [reservation.imageAsset],
+                                        ),
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(12),
                                   child: AppImage(

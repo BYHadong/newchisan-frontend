@@ -390,7 +390,16 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          serverTimeFetcherProvider.overrideWithValue(
+            () async => DateTime(2026, 12, 27, 8, 10),
+          ),
+        ],
+        child: const NewchisanApp(),
+      ),
+    );
     await tester.pumpAndSettle();
     appRouter.go('/');
     await tester.pumpAndSettle();
@@ -398,18 +407,29 @@ void main() {
     await tester.tap(find.text('캘린더'));
     await tester.pumpAndSettle();
 
-    // Clicking empty day 15 filters list instead of navigating to /reservations/new
+    // Clicking past empty day (2026-11-15) filters list and hides create CTAs
     await tester.tap(find.text('15').first);
     await tester.pumpAndSettle();
     expect(find.text('선택한 날짜에 등록된 일정이 없습니다.'), findsOneWidget);
-    expect(find.text('이 날짜로 새 예약'), findsOneWidget);
+    expect(find.text('이 날짜로 새 예약'), findsNothing);
+    expect(find.text('이 날짜로 새 예약 만들기'), findsNothing);
 
-    // Header picker button opens ThemedDateField dialog
+    // Header picker button opens ThemedDateField dialog; pick future date (2027-01-15)
     await tester.tap(find.byKey(const Key('calendar-header-picker-button')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, '완료'), findsOneWidget);
-    await tester.tap(find.text('취소'));
+    await tester.tap(find.byTooltip('다음 달'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('다음 달'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '완료'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('선택한 날짜에 등록된 일정이 없습니다.'), findsOneWidget);
+    expect(find.text('이 날짜로 새 예약'), findsOneWidget);
+    expect(find.text('이 날짜로 새 예약 만들기'), findsOneWidget);
   });
 
   testWidgets('ScheduleFilterDialog keeps chips on 1 line on desktop',
@@ -572,17 +592,35 @@ void main() {
     expect(find.text('모집 재개'), findsOneWidget);
     expect(find.text('모집 마감'), findsWidgets);
 
-    // Joined host still sees 참가 취소 enabled
-    expect(find.widgetWithText(FilledButton, '참가 취소'), findsOneWidget);
+    // Host must NEVER see 참가 취소 / 참가하기 button on own reservation
+    expect(find.widgetWithText(FilledButton, '참가 취소'), findsNothing);
+    expect(find.widgetWithText(FilledButton, '참가하기'), findsNothing);
 
-    // Switch to res-1 (where 최하늘 is NOT host and NOT joined) and close it via notifier
+    // Non-host joined participant (최하늘 on res-2 저녁 러닝 크루) still sees 참가 취소 even when closed
     final container =
         ProviderScope.containerOf(tester.element(find.byType(NewchisanApp)));
     await tester.runAsync(() async {
       await container
           .read(reservationsProvider.notifier)
+          .setRecruitmentClosedAsync('res-2', true);
+    });
+    await tester.ensureVisible(find.text('저녁 러닝 크루'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('저녁 러닝 크루'));
+    await tester.pumpAndSettle();
+    final cancelBtn = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '참가 취소'),
+    );
+    expect(cancelBtn.onPressed, isNotNull);
+
+    // Switch to res-1 (where 최하늘 is NOT host and NOT joined) and close it via notifier
+    await tester.runAsync(() async {
+      await container
+          .read(reservationsProvider.notifier)
           .setRecruitmentClosedAsync('res-1', true);
     });
+    await tester.ensureVisible(find.text('가을 독서 모임'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('가을 독서 모임'));
     await tester.pumpAndSettle();
 
@@ -591,13 +629,13 @@ void main() {
     );
     expect(closedBtn.onPressed, isNull);
 
-    // Filter by 마감 shows res-1 and res-4 (2 items)
+    // Filter by 마감 shows res-1, res-2 and res-4 (3 items)
     await tester.tap(find.byTooltip('일정 필터'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, '마감'));
     await tester.tap(find.widgetWithText(FilledButton, '적용'));
     await tester.pumpAndSettle();
-    expect(find.text('예약 2개'), findsOneWidget);
+    expect(find.text('예약 3개'), findsOneWidget);
   });
 
   testWidgets(
@@ -676,5 +714,94 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(find.text('가을 독서 모임'), findsOneWidget);
+  });
+
+  testWidgets('ImageLightbox.show ignores blank image lists and empty image taps',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () =>
+                  ImageLightbox.show(context, images: const ['', '   ']),
+              child: const Text('open-empty'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open-empty'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ImageLightbox), findsNothing);
+
+    final emptyReservation = Reservation(
+      id: 'res-empty-img',
+      dateLabel: '12월 27일 (일) · 10:00 ~ 12:00 (2시간)',
+      fullDateTimeLabel: '2026년 12월 27일 (일) · 10:00 ~ 12:00 (2시간)',
+      startDate: DateTime(2026, 12, 27, 10, 0),
+      endDate: DateTime(2026, 12, 27, 12, 0),
+      title: '이미지 없는 모임',
+      description: '설명',
+      notice: '공지',
+      hostName: '김서윤',
+      imageAsset: '',
+      inviteToken: 'tok-empty',
+      participants: const [],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 500,
+              height: 800,
+              child: ReservationDetailPanel(reservation: emptyReservation),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(AppImage).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ImageLightbox), findsNothing);
+  });
+
+  testWidgets('ScheduleScreen pins ViewModeToggle flush to the right edge',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/');
+    await tester.pumpAndSettle();
+
+    final toggleRect = tester.getRect(find.text('캘린더'));
+    final filterRect = tester.getRect(find.byTooltip('일정 필터'));
+    // Toggle must be far to the right of the filter icon (not floating near middle)
+    expect(toggleRect.left - filterRect.right, greaterThan(200));
+  });
+
+  testWidgets(
+      'MyPageScreen hides 참가 취소 for hosted reservations and shows it for joined non-host reservations',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+    appRouter.go('/me');
+    await tester.pumpAndSettle();
+
+    // 최하늘 hosts res-4 (커피 테이스팅), res-6 (주말 사진 산책) -> 2 hosted, NO 참가 취소 on them
+    // 최하늘 joins res-2 (저녁 러닝 크루), res-3 (수요 스터디) -> 2 joined, 참가 취소 shown only on those 2
+    expect(find.widgetWithText(TextButton, '참가 취소'), findsNWidgets(2));
   });
 }

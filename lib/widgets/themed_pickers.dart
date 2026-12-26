@@ -455,7 +455,8 @@ class _ThemedCalendarDialogState extends State<_ThemedCalendarDialog> {
     final next = DateTime(_focusedMonth.year, _focusedMonth.month + delta, 1);
     final minMonth = DateTime(widget.firstDate.year, widget.firstDate.month, 1);
     final maxMonth = DateTime(widget.lastDate.year, widget.lastDate.month, 1);
-    if (next.isBefore(minMonth) || next.isAfter(maxMonth)) return;
+    if (delta < 0 && next.isBefore(minMonth)) return;
+    if (delta > 0 && next.isAfter(maxMonth)) return;
     setState(() => _focusedMonth = next);
   }
 

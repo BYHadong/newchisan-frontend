@@ -514,19 +514,22 @@ class _GoodsDetailCard extends ConsumerWidget {
   final GoodsItem item;
 
   Widget _buildPhotoTile(BuildContext context, int index) {
+    final src = item.photoAssets[index].trim();
     return Semantics(
-      button: true,
+      button: src.isNotEmpty,
       label: '굿즈 사진 ${index + 1} 크게 보기',
       child: Material(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => ImageLightbox.show(
-            context,
-            images: item.photoAssets,
-            initialIndex: index,
-          ),
+          onTap: src.isEmpty
+              ? null
+              : () => ImageLightbox.show(
+                    context,
+                    images: item.photoAssets,
+                    initialIndex: index,
+                  ),
           child: AspectRatio(
             aspectRatio: 4 / 3,
             child: AppImage(
@@ -684,10 +687,12 @@ class _GoodsDetailCard extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(14),
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
-                                onTap: () => ImageLightbox.show(
-                                  context,
-                                  images: [photoViewer],
-                                ),
+                                onTap: photoViewer.trim().isEmpty
+                                    ? null
+                                    : () => ImageLightbox.show(
+                                          context,
+                                          images: [photoViewer],
+                                        ),
                                 child: AspectRatio(
                                   aspectRatio: 4 / 3,
                                   child: AppImage(
@@ -1506,13 +1511,18 @@ class GoodsCompleteScreen extends ConsumerWidget {
                                 borderRadius: BorderRadius.circular(14),
                                 clipBehavior: Clip.antiAlias,
                                 child: InkWell(
-                                  onTap: () => ImageLightbox.show(
-                                    context,
-                                    images: [
-                                      item.verificationPhotoAsset ??
-                                          item.coverPhoto,
-                                    ],
-                                  ),
+                                  onTap: (item.verificationPhotoAsset ??
+                                              item.coverPhoto)
+                                          .trim()
+                                          .isEmpty
+                                      ? null
+                                      : () => ImageLightbox.show(
+                                            context,
+                                            images: [
+                                              item.verificationPhotoAsset ??
+                                                  item.coverPhoto,
+                                            ],
+                                          ),
                                   child: AspectRatio(
                                     aspectRatio: 4 / 3,
                                     child: AppImage(

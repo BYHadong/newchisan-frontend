@@ -18,8 +18,12 @@ class ImageLightbox extends StatefulWidget {
     required List<String> images,
     int initialIndex = 0,
   }) {
-    if (images.isEmpty) return Future.value();
-    final safeIndex = initialIndex.clamp(0, images.length - 1);
+    final validImages = images
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (validImages.isEmpty) return Future.value();
+    final safeIndex = initialIndex.clamp(0, validImages.length - 1);
     return showWebGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
@@ -28,7 +32,7 @@ class ImageLightbox extends StatefulWidget {
       transitionDuration: const Duration(milliseconds: 180),
       pageBuilder: (dialogContext, _, _) {
         return ImageLightbox(
-          images: images,
+          images: validImages,
           initialIndex: safeIndex,
         );
       },

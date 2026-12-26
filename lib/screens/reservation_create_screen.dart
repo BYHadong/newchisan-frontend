@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/api_client.dart';
+import '../core/server_time.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -35,10 +36,11 @@ class _ReservationCreateScreenState
   final _titleController = TextEditingController();
   final _descController = TextEditingController();
   final _noticeController = TextEditingController();
-  DateTime _selectedDate =
-      ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 14);
+  DateTime _serverNow = ServerClock.now();
+  DateTime _selectedDate = dateOnly(ServerClock.now());
   TimeOfDay _startTime = const TimeOfDay(hour: 14, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 16, minute: 0);
+  bool _userModifiedSchedule = false;
   String _selectedAsset = '';
   bool _isRecruitmentClosed = false;
   bool _initialized = false;
@@ -46,10 +48,37 @@ class _ReservationCreateScreenState
   bool _isUploading = false;
   bool _isSubmitting = false;
 
+  void _applyDefaultsFromClock(DateTime now) {
+    final defaults = computeDefaultScheduleSlots(now, allowNextDayEnd: true);
+    DateTime resolvedDate = defaults.date;
+    if (widget.initialDate != null && widget.initialDate!.trim().isNotEmpty) {
+      final parsed = DateTime.tryParse(widget.initialDate!.trim());
+      if (parsed != null) {
+        final d = dateOnly(parsed);
+        if (!d.isBefore(defaults.date)) {
+          resolvedDate = d;
+        }
+      }
+    }
+    _selectedDate = resolvedDate;
+    _startTime = defaults.startTime;
+    _endTime = defaults.endTime;
+  }
+
   @override
   void initState() {
     super.initState();
     _initFromArgs();
+    Future.microtask(() async {
+      final fetched = await ref.read(serverTimeFetcherProvider)();
+      if (!mounted) return;
+      setState(() {
+        _serverNow = fetched;
+        if (widget.editId == null && !_userModifiedSchedule) {
+          _applyDefaultsFromClock(fetched);
+        }
+      });
+    });
     if (widget.editId != null) {
       final list = ref.read(reservationsProvider);
       if (list.where((r) => r.id == widget.editId).isEmpty) {
@@ -98,17 +127,14 @@ class _ReservationCreateScreenState
     if (_initialized) return;
     _initialized = true;
 
-    if (widget.initialDate != null) {
-      final parsed = DateTime.tryParse(widget.initialDate!);
-      if (parsed != null) _selectedDate = parsed;
-    }
-
     if (widget.editId != null) {
       final list = ref.read(reservationsProvider);
       final found = list.where((r) => r.id == widget.editId);
       if (found.isNotEmpty) {
         _applyReservation(found.first);
       }
+    } else {
+      _applyDefaultsFromClock(_serverNow);
     }
   }
 
@@ -318,10 +344,12 @@ class _ReservationCreateScreenState
                                         fit: StackFit.expand,
                                         children: [
                                           GestureDetector(
-                                            onTap: () => ImageLightbox.show(
-                                              context,
-                                              images: [_selectedAsset],
-                                            ),
+                                            onTap: _selectedAsset.trim().isEmpty
+                                                ? null
+                                                : () => ImageLightbox.show(
+                                                      context,
+                                                      images: [_selectedAsset],
+                                                    ),
                                             child: AppImage(
                                               source: _selectedAsset,
                                               fit: BoxFit.cover,
@@ -386,10 +414,17 @@ class _ReservationCreateScreenState
                                             child: ThemedDateField(
                                               label: '날짜',
                                               value: _selectedDate,
-                                              firstDate: DateTime(2026, 1, 1),
-                                              lastDate: DateTime(2027, 12, 31),
+                                              firstDate: dateOnly(_serverNow),
+                                              lastDate: DateTime(
+                                                _serverNow.year + 3,
+                                                12,
+                                                31,
+                                              ),
                                               onChanged: (picked) => setState(
-                                                () => _selectedDate = picked,
+                                                () {
+                                                  _userModifiedSchedule = true;
+                                                  _selectedDate = picked;
+                                                },
                                               ),
                                             ),
                                           ),
@@ -399,7 +434,10 @@ class _ReservationCreateScreenState
                                               label: '시작 시간',
                                               value: _startTime,
                                               onChanged: (picked) => setState(
-                                                () => _startTime = picked,
+                                                () {
+                                                  _userModifiedSchedule = true;
+                                                  _startTime = picked;
+                                                },
                                               ),
                                             ),
                                           ),
@@ -409,7 +447,10 @@ class _ReservationCreateScreenState
                                               label: '종료 시간',
                                               value: _endTime,
                                               onChanged: (picked) => setState(
-                                                () => _endTime = picked,
+                                                () {
+                                                  _userModifiedSchedule = true;
+                                                  _endTime = picked;
+                                                },
                                               ),
                                             ),
                                           ),
@@ -522,6 +563,21 @@ class _ReservationCreateScreenState
                                               _startTime.hour,
                                               _startTime.minute,
                                             );
+                                            if (widget.editId == null &&
+                                                isPastDateTimeMinute(
+                                                  startAt,
+                                                  _serverNow,
+                                                )) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                    '현재 시각 이전 시간으로는 예약을 생성할 수 없습니다.',
+                                                  ),
+                                                ),
+                                              );
+                                              return;
+                                            }
                                             final endDay = endMins < startMins
                                                 ? _selectedDate.add(
                                                     const Duration(days: 1),

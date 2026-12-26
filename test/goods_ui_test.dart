@@ -523,7 +523,16 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          serverTimeFetcherProvider.overrideWithValue(
+            () async => DateTime(2026, 12, 27, 8, 10),
+          ),
+        ],
+        child: const NewchisanApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
@@ -540,10 +549,20 @@ void main() {
     appRouter.go('/temp-use');
     await tester.pumpAndSettle();
 
-    // Switch to calendar mode
+    // Measure header control right edges in list mode
+    final listFilterRight = tester.getTopRight(find.byTooltip('임시 사용 필터')).dx;
+    final listToggleRight = tester.getTopRight(find.text('캘린더')).dx;
+    expect(listToggleRight - listFilterRight, greaterThan(100));
+
+    // Switch to calendar mode: header controls must stay at the exact same x coordinates
     await tester.tap(find.text('캘린더'));
     await tester.pumpAndSettle();
-    expect(find.text('이 날짜로 등록'), findsOneWidget);
+    expect(tester.getTopRight(find.byTooltip('임시 사용 필터')).dx,
+        closeTo(listFilterRight, 0.5));
+    expect(tester.getTopRight(find.text('캘린더')).dx,
+        closeTo(listToggleRight, 0.5));
+    // Initial date is 2026-11-20 (past relative to 2026-12-27) -> '이 날짜로 등록' hidden
+    expect(find.text('이 날짜로 등록'), findsNothing);
 
     // Tap day 25 on calendar: filters list without navigating to /temp-use/new
     await tester.tap(find.text('25').last);
@@ -718,6 +737,24 @@ void main() {
     final afterOffset =
         tester.state<ScrollableState>(scrollableFinder).position.pixels;
     expect(afterOffset, greaterThan(beforeOffset));
+  });
+
+  testWidgets('TempUseListScreen header renders cleanly on 320x568 without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
+    await tester.pumpAndSettle();
+
+    appRouter.go('/temp-use');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('캘린더'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }
 

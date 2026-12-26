@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../core/api_client.dart';
+import '../core/server_time.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -77,17 +78,20 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
   TempUseFilterOptions _filter = const TempUseFilterOptions();
   late DateTime _selectedDay;
   late DateTime _focusedDay;
+  DateTime _serverNow = ServerClock.now();
 
   @override
   void initState() {
     super.initState();
     final initial = ApiConfig.requireAuthOnStart
-        ? DateTime.now()
+        ? _serverNow
         : DateTime(2026, 11, 20);
     _selectedDay = DateTime(initial.year, initial.month, initial.day);
     _focusedDay = _selectedDay;
-    Future.microtask(() {
+    Future.microtask(() async {
+      final fetched = await ref.read(serverTimeFetcherProvider)();
       if (mounted) {
+        setState(() => _serverNow = fetched);
         ref.read(tempUsesProvider.notifier).refreshFromApi();
       }
     });
@@ -221,89 +225,125 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              '임시 사용 ${filteredItems.length}건',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.onSurface,
-                              ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final filterButton = Badge(
+                            isLabelVisible: _filter.hasActiveFilters,
+                            label: Text('${_filter.activeCount}'),
+                            child: IconButton.outlined(
+                              tooltip: '임시 사용 필터',
+                              onPressed: () async {
+                                final next = await TempUseFilterDialog.show(
+                                  context,
+                                  initialOptions: _filter,
+                                );
+                                if (next != null && mounted) {
+                                  setState(() => _filter = next);
+                                }
+                              },
+                              icon: const Icon(Icons.tune, size: 18),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.tertiaryContainer,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '예정 $upcomingCount건',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.onTertiaryContainer,
+                          );
+                          final viewModeToggle = ViewModeToggle(
+                            isCalendar: _showCalendar,
+                            listLabel: '목록순',
+                            calendarLabel: '캘린더',
+                            onChanged: (next) =>
+                                setState(() => _showCalendar = next),
+                          );
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: constraints.maxWidth * 0.52,
                                 ),
-                              ),
-                            ),
-                            if (inProgressCount > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.secondaryContainer,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  '사용 중 $inProgressCount건',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.onSecondaryContainer,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '임시 사용 ${filteredItems.length}건',
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.onSurface,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.tertiaryContainer,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          '예정 $upcomingCount건',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color:
+                                                AppColors.onTertiaryContainer,
+                                          ),
+                                        ),
+                                      ),
+                                      if (inProgressCount > 0) ...[
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.secondaryContainer,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            '사용 중 $inProgressCount건',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors
+                                                  .onSecondaryContainer,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
                               ),
-                            Badge(
-                              isLabelVisible: _filter.hasActiveFilters,
-                              label: Text('${_filter.activeCount}'),
-                              child: IconButton.outlined(
-                                tooltip: '임시 사용 필터',
-                                onPressed: () async {
-                                  final next = await TempUseFilterDialog.show(
-                                    context,
-                                    initialOptions: _filter,
-                                  );
-                                  if (next != null && mounted) {
-                                    setState(() => _filter = next);
-                                  }
-                                },
-                                icon: const Icon(Icons.tune, size: 18),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        filterButton,
+                                        const SizedBox(width: 8),
+                                        viewModeToggle,
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        ViewModeToggle(
-                          isCalendar: _showCalendar,
-                          listLabel: '목록순',
-                          calendarLabel: '캘린더',
-                          onChanged: (next) =>
-                              setState(() => _showCalendar = next),
-                        ),
-                      ],
+                            ],
+                          );
+                        },
+                      ),
                     ),
                     const SizedBox(height: 12),
                     const Divider(height: 1),
@@ -388,13 +428,14 @@ class _TempUseListScreenState extends ConsumerState<TempUseListScreen> {
                                 color: AppColors.onSurface,
                               ),
                             ),
-                            FilledButton.tonalIcon(
-                              onPressed: () => context.go(
-                                '/temp-use/new?date=${_isoDate(_selectedDay)}',
+                            if (!isPastCalendarDate(_selectedDay, _serverNow))
+                              FilledButton.tonalIcon(
+                                onPressed: () => context.go(
+                                  '/temp-use/new?date=${_isoDate(_selectedDay)}',
+                                ),
+                                icon: const Icon(Icons.add, size: 16),
+                                label: const Text('이 날짜로 등록'),
                               ),
-                              icon: const Icon(Icons.add, size: 16),
-                              label: const Text('이 날짜로 등록'),
-                            ),
                           ],
                         ),
                       ),
@@ -567,10 +608,11 @@ class TempUseCreateScreen extends ConsumerStatefulWidget {
 }
 
 class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
-  DateTime _selectedDate =
-      ApiConfig.requireAuthOnStart ? DateTime.now() : DateTime(2026, 11, 20);
-  TimeOfDay _startTime = const TimeOfDay(hour: 14, minute: 0);
-  TimeOfDay _endTime = const TimeOfDay(hour: 16, minute: 0);
+  late DateTime _serverNow;
+  late DateTime _selectedDate;
+  late TimeOfDay _startTime;
+  late TimeOfDay _endTime;
+  bool _userModifiedSchedule = false;
   String? _timeError;
   bool _isSubmitting = false;
   final _purposeCtrl = TextEditingController();
@@ -587,10 +629,33 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
     return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
   }
 
+  void _applyDefaultsFromClock(DateTime now, {bool respectInitialDate = true}) {
+    final defaults = computeDefaultScheduleSlots(now, allowNextDayEnd: false);
+    DateTime resolvedDate = defaults.date;
+    if (respectInitialDate &&
+        widget.initialDate != null &&
+        widget.initialDate!.trim().isNotEmpty) {
+      final parsed = DateTime.tryParse(widget.initialDate!.trim());
+      if (parsed != null) {
+        final d = dateOnly(parsed);
+        if (!d.isBefore(defaults.date)) {
+          resolvedDate = d;
+        }
+      }
+    }
+    _selectedDate = resolvedDate;
+    _startTime = defaults.startTime;
+    _endTime = defaults.endTime;
+  }
+
   @override
   void initState() {
     super.initState();
+    _serverNow = ServerClock.now();
     if (_isEditing) {
+      _selectedDate = dateOnly(_serverNow);
+      _startTime = const TimeOfDay(hour: 0, minute: 0);
+      _endTime = const TimeOfDay(hour: 23, minute: 30);
       final items = ref.read(tempUsesProvider);
       final target = items.where((e) => e.id == widget.editId).firstOrNull;
       if (target != null) {
@@ -602,13 +667,19 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
             _parseTime(target.endTime) ?? const TimeOfDay(hour: 23, minute: 30);
         _purposeCtrl.text = target.detailPurpose;
       }
-    } else if (widget.initialDate != null &&
-        widget.initialDate!.trim().isNotEmpty) {
-      final parsed = DateTime.tryParse(widget.initialDate!.trim());
-      if (parsed != null) {
-        _selectedDate = DateTime(parsed.year, parsed.month, parsed.day);
-      }
+    } else {
+      _applyDefaultsFromClock(_serverNow);
     }
+    Future.microtask(() async {
+      final fetched = await ref.read(serverTimeFetcherProvider)();
+      if (!mounted) return;
+      setState(() {
+        _serverNow = fetched;
+        if (!_isEditing && !_userModifiedSchedule) {
+          _applyDefaultsFromClock(fetched);
+        }
+      });
+    });
   }
 
   String _formatTime(TimeOfDay t) =>
@@ -618,6 +689,25 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
     final startMins = _startTime.hour * 60 + _startTime.minute;
     final endMins = _endTime.hour * 60 + _endTime.minute;
     return endMins > startMins;
+  }
+
+  String? _validateSchedule() {
+    if (!_isValidTimeRange()) {
+      return '종료 시간은 시작 시간보다 늦어야 해요.';
+    }
+    if (!_isEditing) {
+      final startAt = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        _startTime.hour,
+        _startTime.minute,
+      );
+      if (isPastDateTimeMinute(startAt, _serverNow)) {
+        return '현재 시각 이전 시간으로는 등록할 수 없어요.';
+      }
+    }
+    return null;
   }
 
   @override
@@ -677,10 +767,13 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                       ThemedDateField(
                         label: '사용 날짜',
                         value: _selectedDate,
-                        firstDate: DateTime(2025, 1, 1),
-                        lastDate: DateTime(2028, 12, 31),
-                        onChanged: (picked) =>
-                            setState(() => _selectedDate = picked),
+                        firstDate: dateOnly(_serverNow),
+                        lastDate: DateTime(_serverNow.year + 3, 12, 31),
+                        onChanged: (picked) => setState(() {
+                          _userModifiedSchedule = true;
+                          _selectedDate = picked;
+                          _timeError = _validateSchedule();
+                        }),
                       ),
                       const SizedBox(height: 14),
                       Row(
@@ -691,10 +784,9 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                               value: _startTime,
                               onChanged: (picked) {
                                 setState(() {
+                                  _userModifiedSchedule = true;
                                   _startTime = picked;
-                                  _timeError = _isValidTimeRange()
-                                      ? null
-                                      : '종료 시간은 시작 시간보다 늦어야 해요.';
+                                  _timeError = _validateSchedule();
                                 });
                               },
                             ),
@@ -706,10 +798,9 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                               value: _endTime,
                               onChanged: (picked) {
                                 setState(() {
+                                  _userModifiedSchedule = true;
                                   _endTime = picked;
-                                  _timeError = _isValidTimeRange()
-                                      ? null
-                                      : '종료 시간은 시작 시간보다 늦어야 해요.';
+                                  _timeError = _validateSchedule();
                                 });
                               },
                             ),
@@ -765,10 +856,9 @@ class _TempUseCreateScreenState extends ConsumerState<TempUseCreateScreen> {
                             onPressed: _isSubmitting
                                 ? null
                                 : () async {
-                                    if (!_isValidTimeRange()) {
-                                      setState(() {
-                                        _timeError = '종료 시간은 시작 시간보다 늦어야 해요.';
-                                      });
+                                    final err = _validateSchedule();
+                                    if (err != null) {
+                                      setState(() => _timeError = err);
                                       return;
                                     }
                                     final purpose =
