@@ -59,7 +59,7 @@ class NewchisanApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: '뉴치산',
+      title: '뉴치산 통합관리 사이트',
       debugShowCheckedModeBanner: false,
       locale: const Locale('ko', 'KR'),
       supportedLocales: const [

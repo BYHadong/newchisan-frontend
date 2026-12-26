@@ -1,11 +1,11 @@
 {
-    "name": "newchisan_frontend",
-    "short_name": "newchisan_frontend",
+    "name": "뉴치산 통합관리 사이트",
+    "short_name": "뉴치산",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "뉴치산 예약 일정 작성 및 굿즈 대장 관리 사이트",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
