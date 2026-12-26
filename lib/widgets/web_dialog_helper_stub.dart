@@ -13,10 +13,9 @@ class DialogHistoryEntry {
 
 class DialogHistoryCoordinator {
   DialogHistoryCoordinator({
-    required void Function(int id) pushHistory,
-    required VoidCallback historyBack,
-  })  : _pushHistory = pushHistory,
-        _historyBack = historyBack;
+    required this._pushHistory,
+    required this._historyBack,
+  });
 
   final void Function(int id) _pushHistory;
   final VoidCallback _historyBack;

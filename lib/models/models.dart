@@ -63,9 +63,9 @@ String formatDurationKo(Duration d) {
   if (totalMinutes <= 0) return '';
   final hours = totalMinutes ~/ 60;
   final minutes = totalMinutes % 60;
-  if (hours > 0 && minutes > 0) return '${hours}시간 ${minutes}분';
-  if (hours > 0) return '${hours}시간';
-  return '${minutes}분';
+  if (hours > 0 && minutes > 0) return '$hours시간 $minutes분';
+  if (hours > 0) return '$hours시간';
+  return '$minutes분';
 }
 
 class Reservation {

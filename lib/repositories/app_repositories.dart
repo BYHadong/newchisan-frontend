@@ -150,7 +150,7 @@ class ReservationRepository {
         'start_at': startAt.toUtc().toIso8601String(),
         'end_at': endAt.toUtc().toIso8601String(),
         'max_participants': maxParticipants,
-        if (imageAsset != null) 'image_asset': imageAsset,
+        'image_asset': ?imageAsset,
       },
     );
     final data = res.data;
@@ -173,15 +173,14 @@ class ReservationRepository {
     final res = await _client.patch<Map<String, dynamic>>(
       '/reservations/$id/',
       data: {
-        if (title != null) 'title': title,
-        if (description != null) 'description': description,
-        if (notice != null) 'notice': notice,
+        'title': ?title,
+        'description': ?description,
+        'notice': ?notice,
         if (startAt != null) 'start_at': startAt.toUtc().toIso8601String(),
         if (endAt != null) 'end_at': endAt.toUtc().toIso8601String(),
-        if (maxParticipants != null) 'max_participants': maxParticipants,
-        if (imageAsset != null) 'image_asset': imageAsset,
-        if (isRecruitmentClosed != null)
-          'is_recruitment_closed': isRecruitmentClosed,
+        'max_participants': ?maxParticipants,
+        'image_asset': ?imageAsset,
+        'is_recruitment_closed': ?isRecruitmentClosed,
       },
     );
     final data = res.data;
@@ -337,7 +336,7 @@ class GoodsRepository {
         else if (parsedReceiverId != null)
           'receiver_user_ids': [parsedReceiverId],
         'description': description,
-        if (photoAssets != null) 'photo_assets': photoAssets,
+        'photo_assets': ?photoAssets,
       },
     );
     final data = res.data;
@@ -381,8 +380,7 @@ class GoodsRepository {
     final res = await _client.patch<Map<String, dynamic>>(
       '/goods/$id/verify/',
       data: {
-        if (verificationPhotoAsset != null)
-          'verification_photo_asset': verificationPhotoAsset,
+        'verification_photo_asset': ?verificationPhotoAsset,
       },
     );
     final data = res.data;
