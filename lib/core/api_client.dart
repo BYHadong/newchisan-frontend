@@ -243,6 +243,15 @@ class ApiClient {
     String msg = e.message ?? '네트워크 요청에 실패했습니다.';
     Map<String, String>? fieldErrors;
 
+    if (status == 429) {
+      final retryAfter = e.response?.headers.value('retry-after');
+      final seconds = retryAfter != null ? int.tryParse(retryAfter.trim()) : null;
+      msg = seconds != null && seconds > 0
+          ? '요청이 너무 많습니다. 약 $seconds초 후 다시 시도해 주세요.'
+          : '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+      return ApiException(message: msg, statusCode: status);
+    }
+
     if (data is Map<String, dynamic>) {
       if (data['detail'] != null) {
         msg = data['detail'].toString();
