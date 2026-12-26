@@ -606,10 +606,10 @@ class _AuthHeader extends StatelessWidget {
             style: isCompact
                 ? OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                      horizontal: 14,
+                      vertical: 10,
                     ),
-                    minimumSize: Size.zero,
+                    minimumSize: const Size(0, 38),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   )
                 : null,

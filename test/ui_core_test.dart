@@ -569,6 +569,10 @@ void main() {
     );
     expect(signupCta, findsOneWidget);
     expect(tester.getSize(signupCta).height, lessThan(30));
+    expect(
+      tester.getSize(find.byType(OutlinedButton).first).height,
+      greaterThanOrEqualTo(36),
+    );
 
     await tester.pumpWidget(
       ProviderScope(
