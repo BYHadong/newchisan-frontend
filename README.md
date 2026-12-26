@@ -2,8 +2,10 @@
 
 뉴치산 통합관리 프로그램의 Flutter Web / Mobile Web 프론트엔드입니다. 반응형 UI(데스크톱 `NavigationRail` + 모바일 `BottomNavigationBar`), JWT 인증 및 자동 갱신, 브라우저 뒤로가기(`popstate`) 팝업 격리, 백엔드 REST API 연동을 제공합니다.
 
-- **라이브 배포 URL (Google Cloud Run)**: https://newchisan-62brlvqeqq-du.a.run.app
-- **연동 백엔드 API**: https://newchisan-backend-62brlvqeqq-du.a.run.app/api
+- **라이브 배포 URL (Cloudflare Pages)**: https://newchisan.pages.dev
+- **연동 백엔드 API (Cloud Run Tokyo · `asia-northeast1`)**: https://newchisan-backend-62brlvqeqq-an.a.run.app/api
+
+> 기존 서울 리전(`asia-northeast3`, `*-du.a.run.app`) Cloud Run 프론트엔드/백엔드 URL은 모두 폐기(삭제)되었습니다.
 
 ## 미리보기 (실제 앱 스크린샷)
 
@@ -23,14 +25,14 @@
 - **`dio ^5.11.1`**: HTTP 클라이언트, JWT Bearer 토큰 자동 주입 및 `401` 응답 시 Refresh 재발급 후 재시도
 - **`table_calendar ^3.3.0`**: 월간/일간 예약 및 임시 사용 캘린더 UI
 - **`image_picker ^1.2.4`**, **`shared_preferences ^2.5.6`**, **`intl ^0.20.3`**
-- **컨테이너 배포**: `nginx:1.27-alpine` + SPA 라우팅 템플릿(`nginx.conf.template`), Google Cloud Run (`asia-northeast3`, `256Mi`)
+- **호스팅 & 배포**: Cloudflare Pages (`newchisan.pages.dev`), `web/_redirects` (`/* /index.html 200` SPA 라우팅), `cloudflare/wrangler-action@v3`
 
 ## 폴더 구조 (`lib/`)
 
 ```text
 lib/
 ├── core/
-│   └── api_client.dart           # Dio API 클라이언트, JWT 자동 갱신, DRF 에러 파싱
+│   └── api_client.dart           # Dio API 클라이언트, JWT 자동 갱신, HTTP 429 한글 안내 및 DRF 에러 파싱
 ├── models/
 │   └── models.dart               # User, Reservation, Participant, InviteDetails, GoodsItem, TempUseItem
 ├── repositories/
@@ -53,6 +55,8 @@ lib/
 │   └── app_theme.dart            # Figma 디자인 토큰 기반 테마
 ├── widgets/
 │   ├── app_shell.dart            # 반응형 앱 셸 (NavigationRail / BottomNavigationBar)
+│   ├── responsive_dialog.dart    # 데스크톱/모바일 반응형 다이얼로그 공통 컨테이너
+│   ├── web_dialog_helper*.dart   # 웹 뒤로가기(popstate) 팝업 격리 헬퍼
 │   └── reservation_detail_panel.dart
 └── main.dart
 ```
@@ -89,24 +93,25 @@ flutter run -d chrome --web-port=8080 `
 
 ```powershell
 # 정적 분석
-flutter analyze
+flutter analyze --no-fatal-infos --no-fatal-warnings
 
-# 위젯 및 유닛 테스트 (62/62 통과)
+# 위젯 및 유닛 테스트 (63/63 통과)
 flutter test
 
-# 프로덕션 웹 빌드
+# 프로덕션 웹 빌드 (build/web/_redirects 포함)
 flutter build web --release `
   --dart-define=REQUIRE_AUTH_ON_START=true `
   --dart-define=ENABLE_REMOTE_API=true `
   --dart-define=API_BASE_URL=http://localhost:8000/api
 ```
 
-## CI/CD 배포 (GitHub Actions → Google Cloud Run)
+## CI/CD 배포 (GitHub Actions → Cloudflare Pages)
 
 `main` 브랜치에 푸시하면 `.github/workflows/deploy.yml`이 다음 단계를 자동 수행합니다.
 1. `flutter pub get` → `flutter analyze --no-fatal-infos --no-fatal-warnings` → `flutter test`
 2. `flutter build web --release` (`API_BASE_URL`, `ENABLE_REMOTE_API=true`, `REQUIRE_AUTH_ON_START=true`)
-3. Artifact Registry Docker 이미지 빌드/푸시 → Cloud Run (`newchisan`, `asia-northeast3`) 배포 → HTTP 스모크 체크
+3. `cloudflare/wrangler-action@v3`로 `build/web`을 Cloudflare Pages (`newchisan`, `production_branch: main`)에 배포 (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`)
+4. SPA 라우팅은 `web/_redirects` (`/* /index.html 200`)로 처리되며, 백엔드 속도 제한(`HTTP 429`)은 `lib/core/api_client.dart`에서 한글 안내 메시지로 변환됩니다.
 
 ---
 
