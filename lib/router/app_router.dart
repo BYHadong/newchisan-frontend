@@ -7,6 +7,7 @@ import '../screens/auth_screens.dart';
 import '../screens/goods_ledger_screen.dart';
 import '../screens/guest_invite_screen.dart';
 import '../screens/my_page_screen.dart';
+import '../screens/notice_screen.dart';
 import '../screens/reservation_create_screen.dart';
 import '../screens/reservation_detail_screen.dart';
 import '../screens/schedule_screen.dart';
@@ -47,6 +48,16 @@ final appRouter = GoRouter(
         GoRoute(
           path: '/',
           builder: (context, state) => const ScheduleScreen(),
+        ),
+        GoRoute(
+          path: '/notices',
+          builder: (context, state) => const NoticeScreen(),
+        ),
+        GoRoute(
+          path: '/notices/:id',
+          builder: (context, state) => NoticeDetailScreen(
+            noticeId: state.pathParameters['id'] ?? '',
+          ),
         ),
         GoRoute(
           path: '/goods',
@@ -120,7 +131,9 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/admin',
-      builder: (context, state) => const AdminScreen(),
+      builder: (context, state) => AdminScreen(
+        initialTab: state.uri.queryParameters['tab'],
+      ),
     ),
   ],
 );

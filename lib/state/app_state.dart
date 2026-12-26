@@ -55,6 +55,10 @@ final adminRepositoryProvider = Provider<AdminRepository>(
   (ref) => AdminRepository(ref.watch(apiClientProvider)),
 );
 
+final noticeRepositoryProvider = Provider<NoticeRepository>(
+  (ref) => NoticeRepository(ref.watch(apiClientProvider)),
+);
+
 class CurrentUserNotifier extends Notifier<AppUser> {
   @override
   AppUser build() {
@@ -1567,4 +1571,220 @@ class MembersNotifier extends Notifier<List<MemberRecord>> {
 
 final membersProvider = NotifierProvider<MembersNotifier, List<MemberRecord>>(
   MembersNotifier.new,
+);
+
+class SelectedNoticeIdNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void select(String? id) => state = id;
+}
+
+final selectedNoticeIdProvider =
+    NotifierProvider<SelectedNoticeIdNotifier, String?>(
+  SelectedNoticeIdNotifier.new,
+);
+
+class NoticesNotifier extends Notifier<List<NoticeItem>> {
+  static List<NoticeItem> _sortNotices(List<NoticeItem> items) {
+    final sorted = [...items];
+    sorted.sort((a, b) {
+      if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+      final cmp = b.createdAt.compareTo(a.createdAt);
+      if (cmp != 0) return cmp;
+      final ai = int.tryParse(a.id);
+      final bi = int.tryParse(b.id);
+      if (ai != null && bi != null) return bi.compareTo(ai);
+      return b.id.compareTo(a.id);
+    });
+    return sorted;
+  }
+
+  @override
+  List<NoticeItem> build() {
+    if (ApiConfig.requireAuthOnStart) return const [];
+    return _sortNotices([
+      NoticeItem(
+        id: '1',
+        title: '[필독] 파티룸 예약 및 취소 안내',
+        content:
+            '예약은 현재 시각 이후 날짜만 생성할 수 있으며, 시간대가 겹치는 중복 예약은 자동으로 차단됩니다.\n\n모임 종료 전까지 게스트 초대 링크로 비회원 친구도 초대할 수 있습니다.',
+        category: NoticeCategory.reservation,
+        isPinned: true,
+        authorName: '윤지민',
+        createdAt: DateTime(2026, 12, 20, 10, 0),
+        updatedAt: DateTime(2026, 12, 20, 10, 0),
+      ),
+      NoticeItem(
+        id: '2',
+        title: '파티룸 이용 수칙 및 퇴실 정리 안내',
+        content:
+            '1. 이용 후 쓰레기는 분리수거함에 정리해주세요.\n2. 냉난방기 및 조명 전원을 반드시 꺼주세요.\n3. 실내 흡연 및 과도한 소음은 삼가주세요.',
+        category: NoticeCategory.rules,
+        isPinned: false,
+        authorName: '윤지민',
+        createdAt: DateTime(2026, 12, 18, 14, 30),
+        updatedAt: DateTime(2026, 12, 18, 14, 30),
+      ),
+      NoticeItem(
+        id: '3',
+        title: '빔프로젝터 및 음향 장비 사용 안내',
+        content:
+            '빔프로젝터 HDMI 케이블은 거실 서랍에 비치되어 있습니다.\n사용 후 리모컨과 케이블을 원위치에 보관해주세요.',
+        category: NoticeCategory.facility,
+        isPinned: false,
+        authorName: '윤지민',
+        createdAt: DateTime(2026, 12, 15, 9, 15),
+        updatedAt: DateTime(2026, 12, 15, 9, 15),
+      ),
+    ]);
+  }
+
+  Future<void> refreshFromApi() async {
+    try {
+      final items = await ref.read(noticeRepositoryProvider).fetchAll();
+      if (items != null) {
+        state = _sortNotices(items);
+      }
+    } catch (_) {}
+  }
+
+  Future<NoticeItem?> fetchDetailAsync(String id) async {
+    try {
+      final detail = await ref.read(noticeRepositoryProvider).fetchDetail(id);
+      if (detail != null) {
+        final exists = state.any((n) => n.id == detail.id);
+        state = _sortNotices(
+          exists
+              ? [
+                  for (final n in state)
+                    if (n.id == detail.id) detail else n,
+                ]
+              : [detail, ...state],
+        );
+        return detail;
+      }
+    } catch (_) {}
+    return state.where((n) => n.id == id).firstOrNull;
+  }
+
+  Future<NoticeItem> createNoticeAsync({
+    required String title,
+    required String content,
+    required NoticeCategory category,
+    required bool isPinned,
+    List<String> photoAssets = const [],
+  }) async {
+    try {
+      final created = await ref.read(noticeRepositoryProvider).create(
+            title: title,
+            content: content,
+            category: category,
+            isPinned: isPinned,
+            photoAssets: photoAssets,
+          );
+      if (created != null) {
+        state = _sortNotices([created, ...state]);
+        return created;
+      }
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    }
+    final now = DateTime.now();
+    final me = ref.read(currentUserProvider);
+    final local = NoticeItem(
+      id: '${now.millisecondsSinceEpoch}',
+      title: title,
+      content: content,
+      category: category,
+      isPinned: isPinned,
+      photoAssets: photoAssets,
+      authorId: me.id,
+      authorName: me.name.trim().isNotEmpty ? me.name.trim() : '운영자',
+      createdAt: now,
+      updatedAt: now,
+    );
+    state = _sortNotices([local, ...state]);
+    return local;
+  }
+
+  Future<NoticeItem> updateNoticeAsync(
+    String id, {
+    String? title,
+    String? content,
+    NoticeCategory? category,
+    bool? isPinned,
+    List<String>? photoAssets,
+  }) async {
+    try {
+      final updated = await ref.read(noticeRepositoryProvider).update(
+            id,
+            title: title,
+            content: content,
+            category: category,
+            isPinned: isPinned,
+            photoAssets: photoAssets,
+          );
+      if (updated != null) {
+        state = _sortNotices([
+          for (final n in state)
+            if (n.id == id) updated else n,
+        ]);
+        return updated;
+      }
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    }
+    final current = state.firstWhere((n) => n.id == id);
+    final patched = current.copyWith(
+      title: title,
+      content: content,
+      category: category,
+      isPinned: isPinned,
+      photoAssets: photoAssets,
+      updatedAt: DateTime.now(),
+    );
+    state = _sortNotices([
+      for (final n in state)
+        if (n.id == id) patched else n,
+    ]);
+    return patched;
+  }
+
+  Future<void> deleteNoticeAsync(String id) async {
+    try {
+      await ref.read(noticeRepositoryProvider).delete(id);
+    } on ApiException catch (e) {
+      if (ApiConfig.requireAuthOnStart &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500) {
+        rethrow;
+      }
+    } catch (_) {
+      if (ApiConfig.requireAuthOnStart) rethrow;
+    }
+    state = state.where((n) => n.id != id).toList();
+    if (ref.read(selectedNoticeIdProvider) == id) {
+      ref.read(selectedNoticeIdProvider.notifier).select(null);
+    }
+  }
+}
+
+final noticesProvider = NotifierProvider<NoticesNotifier, List<NoticeItem>>(
+  NoticesNotifier.new,
 );

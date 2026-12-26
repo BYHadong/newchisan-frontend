@@ -11,6 +11,7 @@ import '../widgets/app_image.dart';
 import '../widgets/reservation_detail_panel.dart';
 import '../widgets/schedule_filter_dialog.dart';
 import '../widgets/themed_pickers.dart';
+import 'notice_screen.dart';
 
 class ScheduleScreen extends ConsumerStatefulWidget {
   const ScheduleScreen({super.key});
@@ -45,9 +46,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       setState(() => _serverNow = fetchedNow);
     }
     try {
-      await ref
-          .read(reservationsProvider.notifier)
-          .refreshFromApi(rethrowError: true);
+      await Future.wait([
+        ref.read(reservationsProvider.notifier).refreshFromApi(rethrowError: true),
+        ref.read(noticesProvider.notifier).refreshFromApi(),
+      ]);
     } on ApiException catch (e) {
       if (mounted) {
         setState(() => _loadError = e.message);
@@ -70,6 +72,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       userName: currentUser.name,
     );
     final tempUses = ref.watch(tempUsesProvider);
+    final notices = ref.watch(noticesProvider);
+    final bannerNotice = notices.isEmpty
+        ? null
+        : notices.firstWhere(
+            (n) => n.isPinned,
+            orElse: () => notices.first,
+          );
     final selectedId = ref.watch(selectedReservationIdProvider);
     final width = MediaQuery.sizeOf(context).width;
     final isSplit = width >= 1024;
@@ -132,7 +141,83 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                if (bannerNotice != null) ...[
+                  Material(
+                    key: const Key('home-notice-banner'),
+                    color: AppColors.secondaryContainer.withValues(alpha: 0.45),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: AppColors.primaryStrong.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        ref
+                            .read(selectedNoticeIdProvider.notifier)
+                            .select(bannerNotice.id);
+                        if (isSplit) {
+                          context.go('/notices');
+                        } else {
+                          context.go('/notices/${bannerNotice.id}');
+                        }
+                      },
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 10 : 14,
+                          vertical: isCompact ? 8 : 9,
+                        ),
+                        child: Row(
+                          children: [
+                            NoticeBadgeChip(
+                              label: bannerNotice.isPinned
+                                  ? '중요'
+                                  : bannerNotice.displayCategoryLabel,
+                              isPinned: bannerNotice.isPinned,
+                              category: bannerNotice.category,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                bannerNotice.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: isCompact ? 12.5 : 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onSurface,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            TextButton(
+                              onPressed: () => context.go('/notices'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.primaryStrong,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                '전체 공지',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(

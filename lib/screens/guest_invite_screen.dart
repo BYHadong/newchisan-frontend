@@ -475,50 +475,50 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
           Container(
             height: 71,
             color: AppColors.surface,
-            padding: EdgeInsets.symmetric(horizontal: isWide ? 52 : 16),
+            padding: EdgeInsets.symmetric(horizontal: isWide ? 52 : (isCompact ? 12 : 16)),
             child: Row(
               children: [
-                InkWell(
-                  onTap: () => context.go('/'),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Text(
-                          '✦',
-                          style: TextStyle(
-                            color: AppColors.onPrimary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 20,
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: InkWell(
+                      onTap: () => context.go('/'),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '뉴치산 통합 관리 사이트',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: isWide ? 21 : (isCompact ? 15 : 16),
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      const Text(
-                        '뉴치산',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-                const SizedBox(width: 18),
+                SizedBox(width: isCompact ? 6 : 12),
                 TextButton.icon(
                   onPressed: () => context.go('/'),
                   icon: const Icon(Icons.calendar_month_outlined, size: 16),
                   label: const Text('캘린더'),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.primaryStrong,
+                    padding: isCompact
+                        ? const EdgeInsets.symmetric(horizontal: 6, vertical: 4)
+                        : null,
+                    minimumSize: isCompact ? Size.zero : null,
+                    tapTargetSize:
+                        isCompact ? MaterialTapTargetSize.shrinkWrap : null,
                   ),
                 ),
-                const Spacer(),
+                SizedBox(width: isCompact ? 4 : 8),
                 OutlinedButton(
                   onPressed: () => context.go('/login'),
                   child: const Text('로그인'),

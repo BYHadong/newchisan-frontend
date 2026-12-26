@@ -149,9 +149,9 @@ void main() {
 
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('새 예약 만들기'), findsNothing);
-    // Compact ScheduleScreen button has '새 예약', but NavigationBar should have 4 destinations
+    // Compact ScheduleScreen button has '새 예약', and NavigationBar should have 5 destinations
     final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(navBar.destinations.length, 4);
+    expect(navBar.destinations.length, 5);
 
     appRouter.go('/reservations/new');
     await tester.pumpAndSettle();

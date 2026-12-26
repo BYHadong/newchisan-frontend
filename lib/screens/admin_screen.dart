@@ -7,9 +7,12 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/responsive_dialog.dart';
 import '../widgets/web_dialog_helper.dart';
+import 'notice_screen.dart';
 
 class AdminScreen extends ConsumerStatefulWidget {
-  const AdminScreen({super.key});
+  const AdminScreen({super.key, this.initialTab});
+
+  final String? initialTab;
 
   @override
   ConsumerState<AdminScreen> createState() => _AdminScreenState();
@@ -34,18 +37,31 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   final _searchCtrl = TextEditingController();
   final _reservationSearchCtrl = TextEditingController();
   final _participantSearchCtrl = TextEditingController();
+  final _noticeSearchCtrl = TextEditingController();
   UserRole? _roleFilter;
   String _reservationRoleFilter = '전체';
   String _reservationSort = '일정 임박순';
   String _participantRoleFilter = '전체';
   String _participantSort = '일정 날짜순';
+  NoticeCategory? _noticeCategoryFilter;
 
   @override
   void initState() {
     super.initState();
+    switch (widget.initialTab) {
+      case 'reservations':
+        _tab = 1;
+      case 'participants':
+        _tab = 2;
+      case 'notices':
+        _tab = 3;
+      default:
+        _tab = 0;
+    }
     Future.microtask(() {
       if (mounted) {
         ref.read(membersProvider.notifier).refreshFromApi();
+        ref.read(noticesProvider.notifier).refreshFromApi();
       }
     });
   }
@@ -55,6 +71,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
     _searchCtrl.dispose();
     _reservationSearchCtrl.dispose();
     _participantSearchCtrl.dispose();
+    _noticeSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -132,8 +149,10 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   Widget build(BuildContext context) {
     final members = ref.watch(membersProvider);
     final reservations = ref.watch(reservationsProvider);
+    final notices = ref.watch(noticesProvider);
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 900;
+    final isCompact = width < 480;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -142,43 +161,66 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
           Container(
             height: 71,
             color: AppColors.surface,
-            padding: EdgeInsets.symmetric(horizontal: isWide ? 52 : 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: isWide ? 52 : (isCompact ? 12 : 16),
+            ),
             child: Row(
               children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Text(
-                    '✦',
-                    style: TextStyle(
-                      color: AppColors.onPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 20,
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: InkWell(
+                      onTap: () => context.go('/'),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '뉴치산 통합 관리 사이트',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: isWide ? 21 : (isCompact ? 15 : 18),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (!isCompact) ...[
+                                const SizedBox(width: 12),
+                                const Text(
+                                  '운영 콘솔',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primaryStrong,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                const Text(
-                  '뉴치산',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(width: 18),
-                const Text(
-                  '운영 콘솔',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryStrong,
-                  ),
-                ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: () => context.go('/'),
-                  child: const Text('서비스로 돌아가기'),
+                  style: isCompact
+                      ? OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          minimumSize: const Size(0, 36),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        )
+                      : null,
+                  child: Text(isCompact ? '돌아가기' : '서비스로 돌아가기'),
                 ),
               ],
             ),
@@ -239,6 +281,12 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                           selectedColor: AppColors.secondaryContainer,
                           onSelected: (_) => setState(() => _tab = 2),
                         ),
+                        ChoiceChip(
+                          label: const Text('공지사항'),
+                          selected: _tab == 3,
+                          selectedColor: AppColors.secondaryContainer,
+                          onSelected: (_) => setState(() => _tab = 3),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -281,6 +329,11 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                                 active: _tab == 2,
                                 onTap: () => setState(() => _tab = 2),
                               ),
+                              _AdminNavItem(
+                                label: '공지사항',
+                                active: _tab == 3,
+                                onTap: () => setState(() => _tab = 3),
+                              ),
                             ],
                           ),
                         ),
@@ -294,11 +347,12 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(color: AppColors.outlineVariant),
                           ),
-                          child: _tab == 0
-                              ? _buildMembersTab(members)
-                              : _tab == 1
-                                  ? _buildReservationsTab(reservations)
-                                  : _buildParticipantsTab(reservations),
+                          child: switch (_tab) {
+                            0 => _buildMembersTab(members),
+                            1 => _buildReservationsTab(reservations),
+                            2 => _buildParticipantsTab(reservations),
+                            _ => _buildNoticesTab(notices),
+                          },
                         ),
                       ),
                     ],
@@ -1053,6 +1107,282 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                             fontSize: 12,
                             color: AppColors.onSurfaceVariant,
                           ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildNoticesTab(List<NoticeItem> notices) {
+    final q = _noticeSearchCtrl.text.trim().toLowerCase();
+    final filtered = notices.where((n) {
+      if (_noticeCategoryFilter != null && n.category != _noticeCategoryFilter) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return n.title.toLowerCase().contains(q) ||
+          n.content.toLowerCase().contains(q) ||
+          n.authorName.toLowerCase().contains(q);
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  '공지사항 관리',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.secondaryContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '공지 ${filtered.length}건',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            FilledButton.icon(
+              key: const Key('admin-new-notice-btn'),
+              onPressed: () async {
+                final created = await NoticeEditorDialog.show(context);
+                if (created != null && mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('공지사항을 등록했어요.')),
+                  );
+                }
+              },
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('새 공지 작성'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('admin-notices-search'),
+          controller: _noticeSearchCtrl,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: '제목, 내용, 작성자로 검색',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: _noticeSearchCtrl.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      _noticeSearchCtrl.clear();
+                      setState(() {});
+                    },
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              label: const Text('전체'),
+              selected: _noticeCategoryFilter == null,
+              selectedColor: AppColors.secondaryContainer,
+              onSelected: (_) => setState(() => _noticeCategoryFilter = null),
+            ),
+            for (final cat in NoticeCategory.values)
+              ChoiceChip(
+                label: Text(cat.label),
+                selected: _noticeCategoryFilter == cat,
+                selectedColor: AppColors.secondaryContainer,
+                onSelected: (_) => setState(() => _noticeCategoryFilter = cat),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                '조건에 맞는 공지사항이 없습니다.',
+                style: TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+            ),
+          ),
+        ...filtered.map((n) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: n.isPinned
+                  ? AppColors.secondaryContainer.withValues(alpha: 0.4)
+                  : AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  if (n.isPinned)
+                                    const NoticeBadgeChip(
+                                      label: '중요 고정',
+                                      isPinned: true,
+                                    ),
+                                  NoticeBadgeChip(
+                                    label: n.displayCategoryLabel,
+                                    category: n.category,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                n.title,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${n.authorName} · ${n.formattedCreatedAt}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: n.isPinned ? '고정 해제' : '상단 고정',
+                              icon: Icon(
+                                n.isPinned
+                                    ? Icons.push_pin
+                                    : Icons.push_pin_outlined,
+                                color: n.isPinned
+                                    ? AppColors.primaryStrong
+                                    : AppColors.onSurfaceVariant,
+                                size: 20,
+                              ),
+                              onPressed: () async {
+                                try {
+                                  await ref
+                                      .read(noticesProvider.notifier)
+                                      .updateNoticeAsync(
+                                        n.id,
+                                        isPinned: !n.isPinned,
+                                      );
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          !n.isPinned
+                                              ? '상단에 고정했어요.'
+                                              : '상단 고정을 해제했어요.',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                } on ApiException catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(e.message)),
+                                    );
+                                  }
+                                }
+                              },
+                            ),
+                            IconButton(
+                              tooltip: '공지 수정',
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                color: AppColors.primaryStrong,
+                                size: 20,
+                              ),
+                              onPressed: () async {
+                                final updated = await NoticeEditorDialog.show(
+                                  context,
+                                  initial: n,
+                                );
+                                if (updated != null && mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('공지사항을 수정했어요.'),
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                            IconButton(
+                              tooltip: '공지 삭제',
+                              icon: Icon(
+                                Icons.delete_outline,
+                                color: Colors.red.shade700,
+                                size: 20,
+                              ),
+                              onPressed: () async {
+                                final confirmed =
+                                    await confirmDeleteNotice(context, n);
+                                if (!confirmed || !mounted) return;
+                                try {
+                                  await ref
+                                      .read(noticesProvider.notifier)
+                                      .deleteNoticeAsync(n.id);
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('공지사항을 삭제했어요.'),
+                                      ),
+                                    );
+                                  }
+                                } on ApiException catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(e.message)),
+                                    );
+                                  }
+                                }
+                              },
+                            ),
+                          ],
                         ),
                       ],
                     ),

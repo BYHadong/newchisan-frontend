@@ -526,3 +526,100 @@ class UploadRepository {
     return res.data?['url']?.toString();
   }
 }
+
+class NoticeRepository {
+  NoticeRepository(this._client);
+
+  final ApiClient _client;
+
+  Future<List<NoticeItem>?> fetchAll({
+    String? category,
+    bool? pinned,
+    String? query,
+    String sort = 'latest',
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final params = <String, dynamic>{'sort': sort};
+    if (category != null && category.trim().isNotEmpty) {
+      params['category'] = category.trim();
+    }
+    if (pinned != null) {
+      params['pinned'] = pinned ? 'true' : 'false';
+    }
+    if (query != null && query.trim().isNotEmpty) {
+      params['q'] = query.trim();
+    }
+    final res = await _client.get<List<dynamic>>(
+      '/notices/',
+      queryParameters: params,
+      skipAuth: true,
+    );
+    return res.data
+        ?.whereType<Map<String, dynamic>>()
+        .map(NoticeItem.fromJson)
+        .toList();
+  }
+
+  Future<NoticeItem?> fetchDetail(String id) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.get<Map<String, dynamic>>(
+      '/notices/$id/',
+      skipAuth: true,
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return NoticeItem.fromJson(data);
+  }
+
+  Future<NoticeItem?> create({
+    required String title,
+    required String content,
+    required NoticeCategory category,
+    required bool isPinned,
+    List<String> photoAssets = const [],
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.post<Map<String, dynamic>>(
+      '/notices/',
+      data: {
+        'title': title,
+        'content': content,
+        'category': category.code,
+        'is_pinned': isPinned,
+        'photo_assets': photoAssets,
+      },
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return NoticeItem.fromJson(data);
+  }
+
+  Future<NoticeItem?> update(
+    String id, {
+    String? title,
+    String? content,
+    NoticeCategory? category,
+    bool? isPinned,
+    List<String>? photoAssets,
+  }) async {
+    if (!ApiConfig.enableRemoteApi) return null;
+    final res = await _client.patch<Map<String, dynamic>>(
+      '/notices/$id/',
+      data: {
+        'title': ?title,
+        'content': ?content,
+        if (category != null) 'category': category.code,
+        'is_pinned': ?isPinned,
+        'photo_assets': ?photoAssets,
+      },
+    );
+    final data = res.data;
+    if (data == null) return null;
+    return NoticeItem.fromJson(data);
+  }
+
+  Future<void> delete(String id) async {
+    if (!ApiConfig.enableRemoteApi) return;
+    await _client.delete<void>('/notices/$id/');
+  }
+}

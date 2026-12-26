@@ -97,7 +97,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      '✦  NEWCHISAN',
+                                      'NEWCHISAN',
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
@@ -337,7 +337,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      '✦  NEWCHISAN',
+                                      'NEWCHISAN',
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
@@ -553,39 +553,32 @@ class _AuthHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          InkWell(
-            onTap: () => context.go('/'),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Text(
-                    '✦',
-                    style: TextStyle(
-                      color: AppColors.onPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 20,
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: InkWell(
+                onTap: () => context.go('/'),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '뉴치산 통합 관리 사이트',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: isCompact ? 15 : (isWide ? 21 : 16),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
-                SizedBox(width: isCompact ? 6 : 10),
-                Text(
-                  '뉴치산',
-                  style: TextStyle(
-                    fontSize: isCompact ? 18 : 22,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-          SizedBox(width: isCompact ? 6 : 18),
+          SizedBox(width: isCompact ? 6 : 12),
           TextButton.icon(
             onPressed: () => context.go('/'),
             icon: const Icon(Icons.calendar_month_outlined, size: 16),
@@ -600,7 +593,7 @@ class _AuthHeader extends StatelessWidget {
                   isCompact ? MaterialTapTargetSize.shrinkWrap : null,
             ),
           ),
-          const Spacer(),
+          SizedBox(width: isCompact ? 4 : 8),
           OutlinedButton(
             onPressed: onAction,
             style: isCompact

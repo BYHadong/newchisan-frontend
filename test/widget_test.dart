@@ -16,9 +16,11 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: NewchisanApp()));
     await tester.pumpAndSettle();
 
-    expect(find.text('뉴치산'), findsOneWidget);
+    expect(find.text('뉴치산 통합 관리 사이트'), findsOneWidget);
+    expect(find.text('✦'), findsNothing);
     expect(find.text('다가오는 일정'), findsOneWidget);
     expect(find.text('일정'), findsOneWidget);
+    expect(find.text('공지사항'), findsWidgets);
     expect(find.text('굿즈대장'), findsOneWidget);
     expect(find.text('임시 사용'), findsOneWidget);
     expect(find.text('마이페이지'), findsOneWidget);

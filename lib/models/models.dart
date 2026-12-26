@@ -721,3 +721,125 @@ class AppUser {
         'role': role.name.toUpperCase(),
       };
 }
+
+enum NoticeCategory {
+  reservation('RESERVATION', '예약 안내'),
+  rules('RULES', '이용 수칙'),
+  facility('FACILITY', '시설/장비'),
+  general('GENERAL', '일반 공지');
+
+  const NoticeCategory(this.code, this.label);
+  final String code;
+  final String label;
+
+  static NoticeCategory fromCode(String? raw) {
+    final upper = (raw ?? '').trim().toUpperCase();
+    for (final cat in NoticeCategory.values) {
+      if (cat.code == upper) return cat;
+    }
+    return NoticeCategory.general;
+  }
+}
+
+class NoticeItem {
+  const NoticeItem({
+    required this.id,
+    required this.title,
+    required this.content,
+    required this.category,
+    this.categoryLabel,
+    this.isPinned = false,
+    this.photoAssets = const [],
+    this.authorId,
+    required this.authorName,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String title;
+  final String content;
+  final NoticeCategory category;
+  final String? categoryLabel;
+  final bool isPinned;
+  final List<String> photoAssets;
+  final String? authorId;
+  final String authorName;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  String get displayCategoryLabel =>
+      (categoryLabel != null && categoryLabel!.trim().isNotEmpty)
+          ? categoryLabel!
+          : category.label;
+
+  bool get isEdited =>
+      updatedAt.difference(createdAt).inSeconds.abs() >= 60;
+
+  static String _formatKstDateTime(DateTime dt) {
+    final local = dt.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${local.year}.${two(local.month)}.${two(local.day)} '
+        '${two(local.hour)}:${two(local.minute)}';
+  }
+
+  String get formattedCreatedAt => _formatKstDateTime(createdAt);
+  String get formattedUpdatedAt => _formatKstDateTime(updatedAt);
+
+  NoticeItem copyWith({
+    String? id,
+    String? title,
+    String? content,
+    NoticeCategory? category,
+    String? categoryLabel,
+    bool? isPinned,
+    List<String>? photoAssets,
+    String? authorId,
+    String? authorName,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    final nextCategory = category ?? this.category;
+    return NoticeItem(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      content: content ?? this.content,
+      category: nextCategory,
+      categoryLabel: categoryLabel ?? nextCategory.label,
+      isPinned: isPinned ?? this.isPinned,
+      photoAssets: photoAssets ?? this.photoAssets,
+      authorId: authorId ?? this.authorId,
+      authorName: authorName ?? this.authorName,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  factory NoticeItem.fromJson(Map<String, dynamic> json) {
+    final category = NoticeCategory.fromCode(json['category']?.toString());
+    final created =
+        DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ??
+            DateTime.now();
+    final updated =
+        DateTime.tryParse(json['updated_at']?.toString() ?? '')?.toLocal() ??
+            created;
+    return NoticeItem(
+      id: (json['id'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      content: (json['content'] ?? '').toString(),
+      category: category,
+      categoryLabel: json['category_label']?.toString(),
+      isPinned: json['is_pinned'] == true,
+      photoAssets: (json['photo_assets'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList(),
+      authorId: json['author_id']?.toString(),
+      authorName: (json['author_name']?.toString().trim().isNotEmpty == true)
+          ? json['author_name'].toString().trim()
+          : '운영자',
+      createdAt: created,
+      updatedAt: updated,
+    );
+  }
+}
