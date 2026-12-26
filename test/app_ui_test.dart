@@ -9,6 +9,7 @@ import 'package:newchisan_frontend/router/app_router.dart';
 import 'package:newchisan_frontend/screens/guest_invite_screen.dart';
 import 'package:newchisan_frontend/screens/reservation_detail_screen.dart';
 import 'package:newchisan_frontend/state/app_state.dart';
+import 'package:newchisan_frontend/theme/app_theme.dart';
 import 'package:newchisan_frontend/widgets/app_image.dart';
 import 'package:newchisan_frontend/widgets/image_lightbox.dart';
 import 'package:newchisan_frontend/widgets/reservation_detail_panel.dart';
@@ -586,11 +587,27 @@ void main() {
     await tester.tap(find.text('커피 테이스팅'));
     await tester.pumpAndSettle();
     expect(find.text('모집 마감'), findsOneWidget);
+    final openToggleBtn = tester.widget<OutlinedButton>(
+      find.byKey(const Key('recruitment-toggle-button')),
+    );
+    expect(
+      openToggleBtn.style?.backgroundColor?.resolve({}),
+      AppColors.recruitmentClosedSoftBg,
+    );
 
     await tester.tap(find.text('모집 마감'));
     await tester.pumpAndSettle();
     expect(find.text('모집 재개'), findsOneWidget);
     expect(find.text('모집 마감'), findsWidgets);
+    expect(find.byKey(const Key('detail-recruitment-closed-banner')),
+        findsOneWidget);
+    final closedToggleBtn = tester.widget<OutlinedButton>(
+      find.byKey(const Key('recruitment-toggle-button')),
+    );
+    expect(
+      closedToggleBtn.style?.backgroundColor?.resolve({}),
+      AppColors.recruitmentOpenFill,
+    );
 
     // Host must NEVER see 참가 취소 / 참가하기 button on own reservation
     expect(find.widgetWithText(FilledButton, '참가 취소'), findsNothing);
@@ -628,6 +645,14 @@ void main() {
       find.widgetWithText(FilledButton, '모집 마감됨'),
     );
     expect(closedBtn.onPressed, isNull);
+    expect(
+      closedBtn.style?.backgroundColor?.resolve({WidgetState.disabled}),
+      AppColors.recruitmentClosedFill,
+    );
+    expect(
+      closedBtn.style?.foregroundColor?.resolve({WidgetState.disabled}),
+      Colors.white,
+    );
 
     // Filter by 마감 shows res-1, res-2 and res-4 (3 items)
     await tester.tap(find.byTooltip('일정 필터'));
@@ -691,6 +716,14 @@ void main() {
       find.widgetWithText(FilledButton, '모집 마감됨'),
     );
     expect(submitBtn.onPressed, isNull);
+    expect(
+      submitBtn.style?.backgroundColor?.resolve({WidgetState.disabled}),
+      AppColors.recruitmentClosedFill,
+    );
+    expect(
+      submitBtn.style?.foregroundColor?.resolve({WidgetState.disabled}),
+      Colors.white,
+    );
     final cancelBtn = tester.widget<TextButton>(
       find.widgetWithText(TextButton, '등록 취소'),
     );

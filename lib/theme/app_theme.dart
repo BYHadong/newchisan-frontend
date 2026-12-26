@@ -21,6 +21,16 @@ class AppColors {
   static const outline = Color(0xFF82737C);
   static const guestHeroTint = Color(0xFFFFEAF7);
   static const tableHeader = Color(0xFFE2D6DD);
+
+  // Recruitment status semantic colors
+  static const recruitmentClosedFill = Color(0xFFC62828);
+  static const recruitmentClosedSoftBg = Color(0xFFFFEBEE);
+  static const recruitmentClosedBorder = Color(0xFFEF5350);
+  static const recruitmentClosedText = Color(0xFFB71C1C);
+  static const recruitmentOpenFill = Color(0xFF15803D);
+  static const recruitmentOpenSoftBg = Color(0xFFDCFCE7);
+  static const recruitmentOpenBorder = Color(0xFF86EFAC);
+  static const recruitmentOpenText = Color(0xFF166534);
 }
 
 const List<String> _appFontFallback = [

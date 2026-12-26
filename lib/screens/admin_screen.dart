@@ -5,6 +5,7 @@ import '../core/api_client.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/recruitment_status_badge.dart';
 import '../widgets/responsive_dialog.dart';
 import '../widgets/web_dialog_helper.dart';
 import 'notice_screen.dart';
@@ -747,7 +748,13 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                           Wrap(
                             spacing: 6,
                             runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
+                              RecruitmentStatusBadge(
+                                isClosed: r.isClosed,
+                                label: r.effectiveStatusLabel,
+                                compact: true,
+                              ),
                               _UserRoleTagChip(
                                 label: '[주최자: $hostDisplay]',
                                 category: '주최자',

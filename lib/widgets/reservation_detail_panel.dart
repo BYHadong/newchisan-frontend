@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'app_image.dart';
 import 'image_lightbox.dart';
+import 'recruitment_status_badge.dart';
 import 'responsive_dialog.dart';
 import 'web_dialog_helper.dart';
 
@@ -242,25 +243,9 @@ class ReservationDetailPanel extends ConsumerWidget {
                   ),
                 ),
                 const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: reservation.isClosed
-                        ? AppColors.surfaceContainerHigh
-                        : AppColors.tertiaryContainer,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    reservation.effectiveStatusLabel,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: reservation.isClosed
-                          ? AppColors.onSurfaceVariant
-                          : AppColors.onTertiaryContainer,
-                    ),
-                  ),
+                RecruitmentStatusBadge(
+                  isClosed: reservation.isClosed,
+                  label: reservation.effectiveStatusLabel,
                 ),
               ],
             ),
@@ -495,6 +480,44 @@ class ReservationDetailPanel extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (reservation.isClosed) ...[
+                  Container(
+                    key: const Key('detail-recruitment-closed-banner'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.recruitmentClosedSoftBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.recruitmentClosedBorder,
+                        width: 1.4,
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.lock_rounded,
+                          size: 17,
+                          color: AppColors.recruitmentClosedFill,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '현재 모집이 마감된 일정입니다',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.recruitmentClosedText,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 TextButton.icon(
                   onPressed: (role == UserRole.membership ||
                           role == UserRole.admin ||
@@ -515,19 +538,61 @@ class ReservationDetailPanel extends ConsumerWidget {
                 ),
                 if (!isHost) ...[
                   const SizedBox(height: 6),
-                  FilledButton(
-                    onPressed:
-                        (reservation.isClosed && !isJoined) ? null : toggleJoin,
-                    child: Text(
-                      isJoined
-                          ? '참가 취소'
-                          : (reservation.isClosed ? '모집 마감됨' : '참가하기'),
-                    ),
+                  Builder(
+                    builder: (context) {
+                      final isClosedForUser =
+                          reservation.isClosed && !isJoined;
+                      return FilledButton(
+                        onPressed: isClosedForUser ? null : toggleJoin,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          backgroundColor: isJoined
+                              ? AppColors.secondaryContainer
+                              : AppColors.primaryStrong,
+                          foregroundColor:
+                              isJoined ? AppColors.onPrimary : Colors.white,
+                          side: isJoined
+                              ? const BorderSide(
+                                  color: AppColors.primaryStrong,
+                                  width: 1.2,
+                                )
+                              : null,
+                          disabledBackgroundColor:
+                              AppColors.recruitmentClosedFill,
+                          disabledForegroundColor: Colors.white,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              isJoined
+                                  ? Icons.person_remove_outlined
+                                  : (reservation.isClosed
+                                      ? Icons.lock
+                                      : Icons.how_to_reg_outlined),
+                              size: 17,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              isJoined
+                                  ? '참가 취소'
+                                  : (reservation.isClosed ? '모집 마감됨' : '참가하기'),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ],
                 if (canManage) ...[
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
+                    key: const Key('recruitment-toggle-button'),
                     onPressed: () async {
                       try {
                         await ref
@@ -543,14 +608,37 @@ class ReservationDetailPanel extends ConsumerWidget {
                         }
                       } catch (_) {}
                     },
+                    style: reservation.isRecruitmentClosed
+                        ? OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(46),
+                            backgroundColor: AppColors.recruitmentOpenFill,
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(
+                              color: AppColors.recruitmentOpenFill,
+                              width: 1.5,
+                            ),
+                          )
+                        : OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(46),
+                            backgroundColor: AppColors.recruitmentClosedSoftBg,
+                            foregroundColor: AppColors.recruitmentClosedText,
+                            side: const BorderSide(
+                              color: AppColors.recruitmentClosedBorder,
+                              width: 1.5,
+                            ),
+                          ),
                     icon: Icon(
                       reservation.isRecruitmentClosed
-                          ? Icons.lock_open_outlined
+                          ? Icons.lock_open_rounded
                           : Icons.lock_outline,
-                      size: 16,
+                      size: 17,
                     ),
                     label: Text(
                       reservation.isRecruitmentClosed ? '모집 재개' : '모집 마감',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),

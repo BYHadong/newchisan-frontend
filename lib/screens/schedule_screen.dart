@@ -8,6 +8,7 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
+import '../widgets/recruitment_status_badge.dart';
 import '../widgets/reservation_detail_panel.dart';
 import '../widgets/schedule_filter_dialog.dart';
 import '../widgets/themed_pickers.dart';
@@ -555,8 +556,15 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.surfaceContainerHigh
-              : Colors.transparent,
+              : (closed
+                  ? AppColors.recruitmentClosedSoftBg.withValues(alpha: 0.35)
+                  : Colors.transparent),
           borderRadius: BorderRadius.circular(16),
+          border: closed
+              ? Border.all(
+                  color: AppColors.recruitmentClosedBorder.withValues(alpha: 0.5),
+                )
+              : null,
         ),
         child: Row(
           children: [
@@ -578,27 +586,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: closed
-                              ? AppColors.surfaceContainerHigh
-                              : AppColors.tertiaryContainer,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          item.effectiveStatusLabel,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: closed
-                                ? AppColors.onSurfaceVariant
-                                : AppColors.onTertiaryContainer,
-                          ),
-                        ),
+                      RecruitmentStatusBadge(
+                        isClosed: closed,
+                        label: item.effectiveStatusLabel,
+                        compact: true,
                       ),
                     ],
                   ),

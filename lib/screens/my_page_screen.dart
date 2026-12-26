@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_image.dart';
 import '../widgets/image_lightbox.dart';
+import '../widgets/recruitment_status_badge.dart';
 
 enum _RegisteredGoodsSort {
   latest('최신순'),
@@ -42,7 +43,11 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
     );
   }
 
-  Widget _reservationTrailing(Reservation r, AppUser user) {
+  Widget _buildReservationItem(
+    Reservation r,
+    AppUser user, {
+    required bool isCompact,
+  }) {
     final isHost = _isHostReservation(r, user);
     final isJoined = r.participants.any(
       (p) =>
@@ -50,29 +55,91 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
           ((user.id.isNotEmpty && p.userId == user.id) ||
               (user.name.trim().isNotEmpty && p.name == user.name)),
     );
-    if (isHost || !isJoined) return const Icon(Icons.chevron_right);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    final showCancel = !isHost && isJoined;
+
+    Future<void> handleCancel() async {
+      try {
+        await ref.read(reservationsProvider.notifier).toggleJoinAsync(
+              reservationId: r.id,
+              userName: user.name,
+              userRole: ref.read(roleProvider),
+              userId: user.id,
+            );
+      } on ApiException catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(e.message)));
+        }
+      } catch (_) {}
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextButton(
-          onPressed: () async {
-            try {
-              await ref.read(reservationsProvider.notifier).toggleJoinAsync(
-                    reservationId: r.id,
-                    userName: user.name,
-                    userRole: ref.read(roleProvider),
-                    userId: user.id,
-                  );
-            } on ApiException catch (e) {
-              if (mounted) {
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(e.message)));
-              }
-            } catch (_) {}
-          },
-          child: const Text('참가 취소'),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: GestureDetector(
+            onTap: r.imageAsset.trim().isEmpty
+                ? null
+                : () => ImageLightbox.show(
+                      context,
+                      images: [r.imageAsset],
+                    ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: AppImage(
+                source: r.imageAsset,
+                width: 48,
+                height: 48,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+          title: Text(
+            r.title,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(r.scheduleDateLabel),
+                RecruitmentStatusBadge(
+                  isClosed: r.isClosed,
+                  label: r.effectiveStatusLabel,
+                  compact: true,
+                ),
+              ],
+            ),
+          ),
+          trailing: (showCancel && !isCompact)
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton(
+                      onPressed: handleCancel,
+                      child: const Text('참가 취소'),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                )
+              : const Icon(Icons.chevron_right),
+          onTap: () => context.go('/reservations/${r.id}'),
         ),
-        const Icon(Icons.chevron_right),
+        if (showCancel && isCompact)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: TextButton(
+                onPressed: handleCancel,
+                child: const Text('참가 취소'),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -555,33 +622,10 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                                   )
                                 else
                                   ...myHosted.map(
-                                    (r) => ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      leading: GestureDetector(
-                                        onTap: r.imageAsset.trim().isEmpty
-                                            ? null
-                                            : () => ImageLightbox.show(
-                                                  context,
-                                                  images: [r.imageAsset],
-                                                ),
-                                        child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                          child: AppImage(
-                                            source: r.imageAsset,
-                                            width: 48,
-                                            height: 48,
-                                            fit: BoxFit.cover,
-                                          ),
-                                        ),
-                                      ),
-                                      title: Text(r.title,
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.w700)),
-                                      subtitle: Text(r.scheduleDateLabel),
-                                      trailing: _reservationTrailing(r, user),
-                                      onTap: () =>
-                                          context.go('/reservations/${r.id}'),
+                                    (r) => _buildReservationItem(
+                                      r,
+                                      user,
+                                      isCompact: isCompact,
                                     ),
                                   ),
                               ],
@@ -649,33 +693,10 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                                   )
                                 else
                                   ...myJoined.map(
-                                    (r) => ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      leading: GestureDetector(
-                                        onTap: r.imageAsset.trim().isEmpty
-                                            ? null
-                                            : () => ImageLightbox.show(
-                                                  context,
-                                                  images: [r.imageAsset],
-                                                ),
-                                        child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                          child: AppImage(
-                                            source: r.imageAsset,
-                                            width: 48,
-                                            height: 48,
-                                            fit: BoxFit.cover,
-                                          ),
-                                        ),
-                                      ),
-                                      title: Text(r.title,
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.w700)),
-                                      subtitle: Text(r.scheduleDateLabel),
-                                      trailing: _reservationTrailing(r, user),
-                                      onTap: () =>
-                                          context.go('/reservations/${r.id}'),
+                                    (r) => _buildReservationItem(
+                                      r,
+                                      user,
+                                      isCompact: isCompact,
                                     ),
                                   ),
                               ],

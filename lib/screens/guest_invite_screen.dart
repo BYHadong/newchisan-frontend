@@ -695,9 +695,12 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
         vertical: isCompact ? 14 : 18,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerHigh,
+        color: AppColors.recruitmentClosedSoftBg,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.outlineVariant),
+        border: Border.all(
+          color: AppColors.recruitmentClosedBorder,
+          width: 1.5,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -706,13 +709,13 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
             width: isCompact ? 44 : 52,
             height: isCompact ? 44 : 52,
             decoration: const BoxDecoration(
-              color: AppColors.surfaceLowest,
+              color: AppColors.recruitmentClosedFill,
               shape: BoxShape.circle,
             ),
             child: Icon(
-              Icons.lock_outline,
+              Icons.lock,
               size: isCompact ? 24 : 28,
-              color: AppColors.onSurfaceVariant,
+              color: Colors.white,
             ),
           ),
           const SizedBox(width: 14),
@@ -724,8 +727,8 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                   '모집 마감',
                   style: TextStyle(
                     fontSize: isCompact ? 12 : 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurfaceVariant,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.recruitmentClosedText,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -966,13 +969,39 @@ class _GuestInviteScreenState extends ConsumerState<GuestInviteScreen> {
                     FilledButton(
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
+                        backgroundColor: AppColors.primaryStrong,
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor: registrationClosed
+                            ? AppColors.recruitmentClosedFill
+                            : null,
+                        disabledForegroundColor:
+                            registrationClosed ? Colors.white : null,
                       ),
                       onPressed:
                           (registrationClosed || _submitting) ? null : _submit,
-                      child: Text(
-                        _expired
-                            ? '신규 등록 마감'
-                            : (isRecruitmentClosed ? '모집 마감됨' : '게스트로 참가하기'),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            registrationClosed
+                                ? Icons.lock
+                                : Icons.person_add_alt_1_outlined,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _expired
+                                ? '신규 등록 마감'
+                                : (isRecruitmentClosed
+                                    ? '모집 마감됨'
+                                    : '게스트로 참가하기'),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 8),

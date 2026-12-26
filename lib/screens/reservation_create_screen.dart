@@ -496,14 +496,29 @@ class _ReservationCreateScreenState
                               if (widget.editId != null) ...[
                                 const SizedBox(height: 16),
                                 Material(
-                                  color: AppColors.surfaceContainer,
+                                  color: _isRecruitmentClosed
+                                      ? AppColors.recruitmentClosedSoftBg
+                                      : AppColors.surfaceContainer,
                                   borderRadius: BorderRadius.circular(12),
                                   child: SwitchListTile(
-                                    title: const Text(
+                                    secondary: Icon(
+                                      _isRecruitmentClosed
+                                          ? Icons.lock
+                                          : Icons.lock_open_outlined,
+                                      color: _isRecruitmentClosed
+                                          ? AppColors.recruitmentClosedFill
+                                          : AppColors.onSurfaceVariant,
+                                    ),
+                                    activeTrackColor:
+                                        AppColors.recruitmentClosedFill,
+                                    title: Text(
                                       '모집 마감',
                                       style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,
+                                        color: _isRecruitmentClosed
+                                            ? AppColors.recruitmentClosedText
+                                            : AppColors.onSurface,
                                       ),
                                     ),
                                     subtitle: const Text(
@@ -516,8 +531,11 @@ class _ReservationCreateScreenState
                                     ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
-                                      side: const BorderSide(
-                                        color: AppColors.outlineVariant,
+                                      side: BorderSide(
+                                        color: _isRecruitmentClosed
+                                            ? AppColors.recruitmentClosedBorder
+                                            : AppColors.outlineVariant,
+                                        width: _isRecruitmentClosed ? 1.5 : 1,
                                       ),
                                     ),
                                   ),
